@@ -668,7 +668,7 @@ th.v button[data-k] { cursor: pointer; }
 /* Usage statistics, notice banner and error reports on Firebase (Firestore REST).
    Needs fb-config.js (copy fb-config.example.js). Without it everything here stays switched off. */
 (function () {
-  var VER = 'v.1.1';
+  var VER = 'v.1.2';
   var cfg = window.WCI_FB || null;
   var ok = !!(cfg && cfg.apiKey && cfg.projectId && !/^YOUR/i.test(cfg.apiKey) && !/^YOUR/i.test(cfg.projectId));
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* ignore */ } return null; }
@@ -773,13 +773,13 @@ th.v button[data-k] { cursor: pointer; }
 
   /* ---------- error report dialog ---------- */
   var RT = {
-    ko: { btnRow: '정보가 틀렸나요?', btn: '오류 신고', foot: '오류 신고·의견 보내기', title: '오류 신고', target: '대상 도시', cat: '어떤 문제인가요?',
+    ko: { btn: '오류 신고', foot: '오류 신고·의견 보내기', title: '오류 신고', target: '대상 도시', cat: '어떤 문제인가요?',
       cats: { value: '수치가 틀려요', bounds: '위치·도시권 범위가 틀려요', name: '도시 이름·소속 국가가 틀려요', missing: '자료가 빠져 있어요', bug: '화면·기능에 문제가 있어요', other: '기타' },
-      msg: '내용', ph: '무엇이 어떻게 틀렸는지 알려 주세요. 근거 링크가 있으면 더 좋아요.', note: '이름·연락처 같은 개인정보는 적지 마세요. 답장은 드리지 않습니다.', cancel: '취소', send: '보내기',
+      msg: '내용', ph: '무엇이 어떻게 틀렸나요? 근거자료가 있으면 좋습니다.', cancel: '취소', send: '보내기',
       sending: '보내는 중…', done: '접수했습니다. 알려 주셔서 감사합니다.', fail: '전송하지 못했어요. 잠시 뒤 다시 시도해 주세요.', short: '내용을 5자 이상 적어 주세요.', limit: '잠시 뒤에 다시 보내 주세요.', close: '닫기' },
-    en: { btnRow: 'Something wrong?', btn: 'Report a problem', foot: 'Report a problem · feedback', title: 'Report a problem', target: 'City', cat: 'What kind of problem?',
+    en: { btn: 'Report a problem', foot: 'Report a problem · feedback', title: 'Report a problem', target: 'City', cat: 'What kind of problem?',
       cats: { value: 'A number is wrong', bounds: 'Location or urban-area outline is wrong', name: 'City name or country is wrong', missing: 'Data is missing', bug: 'Something is broken on the page', other: 'Other' },
-      msg: 'Details', ph: 'Tell us what is wrong and how. A link to a source helps.', note: 'Please do not include names or contact details. We cannot reply.', cancel: 'Cancel', send: 'Send',
+      msg: 'Details', ph: 'What is wrong, and how? A source would help.', cancel: 'Cancel', send: 'Send',
       sending: 'Sending…', done: 'Received. Thank you for letting us know.', fail: 'Could not send. Please try again in a moment.', short: 'Please write at least 5 characters.', limit: 'Please try again in a moment.', close: 'Close' }
   };
   function RTx() { return RT[lang()]; }
@@ -802,7 +802,6 @@ th.v button[data-k] { cursor: pointer; }
     l1.appendChild(sel); box.appendChild(l1);
     var l2 = el('label', 'rpt-l', t.msg); var ta = el('textarea'); ta.maxLength = 500; ta.rows = 5; ta.placeholder = t.ph; l2.appendChild(ta); box.appendChild(l2);
     var hp = el('input', 'rpt-hp'); hp.type = 'text'; hp.name = 'website'; hp.tabIndex = -1; hp.setAttribute('autocomplete', 'off'); hp.setAttribute('aria-hidden', 'true'); box.appendChild(hp);
-    box.appendChild(el('p', 'rpt-note', t.note));
     var st = el('p', 'rpt-st'); st.setAttribute('role', 'status'); box.appendChild(st);
     var row = el('div', 'rpt-row'); var bc = el('button', 'rpt-b', t.cancel); bc.type = 'button'; var bs = el('button', 'rpt-b rpt-p', t.send); bs.type = 'submit'; row.appendChild(bc); row.appendChild(bs); box.appendChild(row);
     bc.addEventListener('click', closeReport);
@@ -859,7 +858,7 @@ th.v button[data-k] { cursor: pointer; }
 
   window.WCITM = {
     on: ok, ver: VER, cfg: ok ? cfg : null, track: track, err: function (ty, m) { errTrack(ty, m, '', 0); }, openReport: openReport, flush: flush,
-    rowHtml: function () { if (!ok) return ''; var t = RTx(); return '<p class="rptrow"><span>' + t.btnRow + '</span><button type="button" data-rpt="1">' + t.btn + '</button></p>'; },
+    rowHtml: function () { if (!ok) return ''; var t = RTx(); return '<p class="rptrow"><button type="button" data-rpt="1">' + t.btn + '</button></p>'; },
     optOut: function (v) { ls('wci-nt', v ? '1' : '0'); }
   };
 })();
@@ -1390,7 +1389,7 @@ body { margin: 0; padding-top: 0; }
 .wcn-x { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; font-size: 14px; opacity: .8; }
 .wcn-x:hover { opacity: 1; background: rgba(255, 255, 255, .16); }
 .wcn button:focus-visible, .wcn a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.rptrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 2px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+.rptrow { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 18px 20px 20px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
 .rptrow button, .rptfoot button { font: inherit; font-size: 13px; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
 .rptrow button:hover, .rptfoot button:hover { border-color: var(--ink); }
 .rptfoot { margin: 6px 0 0; text-align: center; }
@@ -1598,7 +1597,7 @@ body { margin: 0; padding-top: 0; }
   </main>
   <p class="credit" id="frefs"></p>
   <p class="rptfoot" id="rptfoot" hidden><button type="button" data-rptfoot="1"></button></p>
-  <p class="appver" id="appver">v.1.1</p>
+  <p class="appver" id="appver">v.1.2</p>
 </div>
 <div class="cmpbar" id="cmpbar" role="status" hidden></div>
 <div class="cmpov" id="cmpov" role="dialog" aria-modal="true" aria-labelledby="cmph" hidden></div>
