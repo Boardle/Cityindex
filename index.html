@@ -654,6 +654,604 @@ th.v button[data-k] { cursor: pointer; }
 .cmpnote { max-width: 1180px; margin: 14px auto 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
 </style>
 <script>try{var __t=localStorage.getItem('wci-theme')||'light';if(__t!=='system')document.documentElement.setAttribute('data-theme',__t==='dark'?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}</script>
+<script id="wci-early">
+/* Earliest possible error capture; tm.js drains this queue once it is ready. */
+(function () {
+  var q = window.__wciEq = [];
+  function push(t, m, f, l) { if (q.length < 20) q.push([t, m, f, l]); }
+  window.addEventListener('error', function (e) { if (window.__wciEqOff) return; push('js', e.message, e.filename, e.lineno); });
+  window.addEventListener('unhandledrejection', function (e) { if (window.__wciEqOff) return; var r = e.reason; push('promise', r && r.message ? r.message : String(r), '', 0); });
+})();
+</script>
+<script src="fb-config.js" onerror="void 0"></script>
+<script id="wci-tm">
+/* Usage statistics, notice banner and error reports on Firebase (Firestore REST).
+   Needs fb-config.js (copy fb-config.example.js). Without it everything here stays switched off. */
+(function () {
+  var VER = 'v.1.1';
+  var cfg = window.WCI_FB || null;
+  var ok = !!(cfg && cfg.apiKey && cfg.projectId && !/^YOUR/i.test(cfg.apiKey) && !/^YOUR/i.test(cfg.projectId));
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* ignore */ } return null; }
+  function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { /* ignore */ } return null; }
+  var dbg = ls('wci-fbdebug') === '1';
+  var ua = navigator.userAgent || '';
+  var bot = !dbg && (/bot|crawl|spider|slurp|lighthouse|facebookexternalhit|preview|headless/i.test(ua) || !!navigator.webdriver);
+  var dnt = navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true;
+  var optOut = ls('wci-nt') === '1';
+  var on = ok && !bot && !dnt && !optOut;
+  var API = ok ? 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(cfg.projectId) + '/databases/(default)/documents' : '';
+  var DOC = ok ? 'projects/' + cfg.projectId + '/databases/(default)/documents' : '';
+  function lang() { return (document.documentElement.lang || '').slice(0, 2) === 'en' ? 'en' : 'ko'; }
+
+  /* ---------- counters ---------- */
+  var KINDS = { visit: 1, city: 1, search: 1, search0: 1, pair: 1, ref: 1, guide: 1, err: 1 };
+  var Q = {}, qn = 0, sent = 0, fails = 0, timer = null, SESSION_MAX = 400, errN = 0;
+  function day() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, ''); }   // Korea time
+  function clean(k) { return String(k).replace(/[\u0000-\u001f\u007f\/\\\[\]*`?]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140); }
+  function track(kind, key) {
+    if (!on || !KINDS[kind] || key == null) return;
+    key = clean(key); if (!key) return;
+    if (sent + qn >= SESSION_MAX) return;
+    var id = kind + '_' + day() + '_' + key;
+    Q[id] = (Q[id] || 0) + 1; qn++;
+    if (!timer) timer = setTimeout(flush, 5000);
+  }
+  function post(url, body, keep) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: !!keep, credentials: 'omit' });
+  }
+  function flush(final) {
+    clearTimeout(timer); timer = null;
+    var ids = Object.keys(Q).slice(0, 100); if (!ids.length || !on) return;
+    var writes = ids.map(function (id) {
+      var inc = Math.min(Q[id], 5);   // the security rules accept at most +5 per write
+      Q[id] -= inc; qn -= inc; sent += inc; if (Q[id] <= 0) delete Q[id];
+      return { transform: { document: DOC + '/c/' + id, fieldTransforms: [{ fieldPath: 'n', increment: { integerValue: String(inc) } }] } };
+    });
+    post(API + ':commit?key=' + encodeURIComponent(cfg.apiKey), { writes: writes }, final === true).then(function (r) {
+      if (r.ok) fails = 0; else if (++fails >= 3) on = false;
+    }).catch(function () { if (++fails >= 3) on = false; });
+    if (Object.keys(Q).length && final !== true) timer = setTimeout(flush, 5000);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(true); });
+  window.addEventListener('pagehide', function () { flush(true); });
+
+  /* ---------- visit + referrer ---------- */
+  function refLabel() {
+    var r = document.referrer, own = location.hostname, p = new URLSearchParams(location.search);
+    var u = p.get('utm_source'); if (u) return 'utm:' + u.slice(0, 40).toLowerCase();
+    if (!r) return 'direct';
+    var h; try { h = new URL(r).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return 'direct'; }
+    if (!h || h === own.replace(/^www\./, '')) return 'direct';
+    var map = [[/(^|\.)google\./, 'google'], [/(^|\.)naver\.com$/, 'naver'], [/(^|\.)daum\.net$|(^|\.)kakao\.com$/, 'daum/kakao'], [/(^|\.)bing\.com$/, 'bing'], [/duckduckgo\.com$/, 'duckduckgo'],
+      [/(^|\.)(t\.co|twitter\.com|x\.com)$/, 'x(twitter)'], [/facebook\.com$|fb\.com$/, 'facebook'], [/instagram\.com$/, 'instagram'], [/youtube\.com$|youtu\.be$/, 'youtube'], [/reddit\.com$/, 'reddit'],
+      [/(^|\.)claude\.ai$/, 'claude.ai'], [/github\.(com|io)$/, 'github']];
+    for (var i = 0; i < map.length; i++) if (map[i][0].test(h)) return map[i][1];
+    return h.slice(0, 60);
+  }
+  if (on && !ss('wci-v')) { ss('wci-v', '1'); track('visit', 'all'); track('ref', refLabel()); }
+
+  /* ---------- errors ---------- */
+  var NOISE = /ResizeObserver|Script error|chrome-extension|moz-extension|safari-extension|Non-Error promise rejection|Load failed|NetworkError when attempting|The operation was aborted|AbortError/i;
+  function errTrack(type, msg, file, line) {
+    msg = String(msg || ''); file = String(file || '');
+    if (NOISE.test(msg) || NOISE.test(file) || errN >= 5) return;
+    errN++;
+    var base = file.split('?')[0].split('/').pop();
+    track('err', VER + '|' + type + '|' + msg.slice(0, 80) + (base ? '@' + base + ':' + (line || 0) : ''));
+  }
+  window.__wciEqOff = true;
+  (window.__wciEq || []).forEach(function (e) { errTrack(e[0], e[1], e[2], e[3]); });
+  window.addEventListener('error', function (e) { errTrack('js', e.message, e.filename, e.lineno); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; errTrack('promise', r && r.message ? r.message : String(r), '', 0); });
+
+  /* ---------- notice banner ---------- */
+  var notice = null, bar = null;
+  function fv(f, k) { var x = f && f[k]; if (!x) return null; return x.stringValue != null ? x.stringValue : x.booleanValue != null ? x.booleanValue : x.integerValue != null ? x.integerValue : null; }
+  function renderNotice() {
+    if (bar) { bar.remove(); bar = null; }
+    var n = notice; if (!n || n.on !== true) return;
+    var txt = (lang() === 'en' ? (n.en || n.ko) : (n.ko || n.en)) || ''; if (!txt) return;
+    if (ls('wci-notice-x') === String(n.id)) return;
+    bar = document.createElement('div'); bar.className = 'wcn wcn-' + (n.level === 'warn' ? 'warn' : 'info'); bar.id = 'wci-notice'; bar.setAttribute('role', 'status');
+    var t = document.createElement('span'); t.className = 'wcn-t'; t.textContent = txt; bar.appendChild(t);
+    if (n.link && /^https:\/\//i.test(n.link)) {
+      var a = document.createElement('a'); a.className = 'wcn-a'; a.href = n.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = lang() === 'en' ? 'Details' : '자세히 보기'; bar.appendChild(a);
+    }
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'wcn-x'; x.setAttribute('aria-label', lang() === 'en' ? 'Dismiss' : '닫기'); x.textContent = '✕';
+    x.addEventListener('click', function () { ls('wci-notice-x', String(n.id)); renderNotice(); });
+    bar.appendChild(x);
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+  if (ok) {
+    fetch(API + '/config/notice?key=' + encodeURIComponent(cfg.apiKey), { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d || !d.fields) return;
+      var f = d.fields;
+      notice = { on: fv(f, 'on') === true, level: fv(f, 'level'), ko: fv(f, 'ko'), en: fv(f, 'en'), link: fv(f, 'link'), id: fv(f, 'id') || d.updateTime };
+      renderNotice();
+    }).catch(function () { /* the banner is optional */ });
+  }
+
+  /* ---------- error report dialog ---------- */
+  var RT = {
+    ko: { btnRow: '정보가 틀렸나요?', btn: '오류 신고', foot: '오류 신고·의견 보내기', title: '오류 신고', target: '대상 도시', cat: '어떤 문제인가요?',
+      cats: { value: '수치가 틀려요', bounds: '위치·도시권 범위가 틀려요', name: '도시 이름·소속 국가가 틀려요', missing: '자료가 빠져 있어요', bug: '화면·기능에 문제가 있어요', other: '기타' },
+      msg: '내용', ph: '무엇이 어떻게 틀렸는지 알려 주세요. 근거 링크가 있으면 더 좋아요.', note: '이름·연락처 같은 개인정보는 적지 마세요. 답장은 드리지 않습니다.', cancel: '취소', send: '보내기',
+      sending: '보내는 중…', done: '접수했습니다. 알려 주셔서 감사합니다.', fail: '전송하지 못했어요. 잠시 뒤 다시 시도해 주세요.', short: '내용을 5자 이상 적어 주세요.', limit: '잠시 뒤에 다시 보내 주세요.', close: '닫기' },
+    en: { btnRow: 'Something wrong?', btn: 'Report a problem', foot: 'Report a problem · feedback', title: 'Report a problem', target: 'City', cat: 'What kind of problem?',
+      cats: { value: 'A number is wrong', bounds: 'Location or urban-area outline is wrong', name: 'City name or country is wrong', missing: 'Data is missing', bug: 'Something is broken on the page', other: 'Other' },
+      msg: 'Details', ph: 'Tell us what is wrong and how. A link to a source helps.', note: 'Please do not include names or contact details. We cannot reply.', cancel: 'Cancel', send: 'Send',
+      sending: 'Sending…', done: 'Received. Thank you for letting us know.', fail: 'Could not send. Please try again in a moment.', short: 'Please write at least 5 characters.', limit: 'Please try again in a moment.', close: 'Close' }
+  };
+  function RTx() { return RT[lang()]; }
+  var dlg = null, lastFocus = null, ctx = null;
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function closeReport() { if (!dlg) return; dlg.remove(); dlg = null; document.documentElement.classList.remove('rptopen'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function openReport(c) {
+    if (!ok || dlg) return;
+    var t = RTx(); ctx = c || null; lastFocus = document.activeElement;
+    dlg = el('div', 'rpt-ov'); dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-labelledby', 'rpt-h');
+    var box = el('form', 'rpt-box'); box.noValidate = true;
+    var h = el('h2', null, t.title); h.id = 'rpt-h'; box.appendChild(h);
+    var inc = null;
+    if (ctx && ctx.key) {
+      var lb = el('label', 'rpt-inc'); inc = el('input'); inc.type = 'checkbox'; inc.checked = true; lb.appendChild(inc);
+      lb.appendChild(el('span', null, ' ' + t.target + ': ')); lb.appendChild(el('b', null, ctx.label || ctx.key)); box.appendChild(lb);
+    }
+    var l1 = el('label', 'rpt-l', t.cat); var sel = el('select'); sel.id = 'rpt-cat';
+    Object.keys(t.cats).forEach(function (k) { var o = el('option', null, t.cats[k]); o.value = k; sel.appendChild(o); });
+    l1.appendChild(sel); box.appendChild(l1);
+    var l2 = el('label', 'rpt-l', t.msg); var ta = el('textarea'); ta.maxLength = 500; ta.rows = 5; ta.placeholder = t.ph; l2.appendChild(ta); box.appendChild(l2);
+    var hp = el('input', 'rpt-hp'); hp.type = 'text'; hp.name = 'website'; hp.tabIndex = -1; hp.setAttribute('autocomplete', 'off'); hp.setAttribute('aria-hidden', 'true'); box.appendChild(hp);
+    box.appendChild(el('p', 'rpt-note', t.note));
+    var st = el('p', 'rpt-st'); st.setAttribute('role', 'status'); box.appendChild(st);
+    var row = el('div', 'rpt-row'); var bc = el('button', 'rpt-b', t.cancel); bc.type = 'button'; var bs = el('button', 'rpt-b rpt-p', t.send); bs.type = 'submit'; row.appendChild(bc); row.appendChild(bs); box.appendChild(row);
+    bc.addEventListener('click', closeReport);
+    box.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var msg = ta.value.replace(/\s+/g, ' ').trim();
+      if (hp.value) { closeReport(); return; }
+      if (msg.length < 5) { st.textContent = t.short; ta.focus(); return; }
+      var n = parseInt(ss('wci-rn') || '0', 10), last = parseInt(ss('wci-rt') || '0', 10);
+      if (n >= 5 || Date.now() - last < 20000) { st.textContent = t.limit; return; }
+      bs.disabled = true; st.textContent = t.sending;
+      sendReport({ cat: sel.value, msg: msg.slice(0, 500), c: inc && inc.checked ? ctx : null }).then(function (okk) {
+        if (okk) { ss('wci-rn', String(n + 1)); ss('wci-rt', String(Date.now())); st.textContent = t.done; ta.disabled = sel.disabled = true; bc.textContent = t.close; bs.hidden = true; }
+        else { st.textContent = t.fail; bs.disabled = false; }
+      });
+    });
+    dlg.appendChild(box); document.body.appendChild(dlg); document.documentElement.classList.add('rptopen');
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) closeReport(); });
+    dlg.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); closeReport(); return; }
+      if (e.key !== 'Tab') return;
+      var f = box.querySelectorAll('input:not([tabindex="-1"]):not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])'); if (!f.length) return;
+      var a = f[0], z = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    });
+    sel.focus();
+  }
+  function rid() { var a = new Uint8Array(15), s = ''; (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.random() * 256; }); a.forEach(function (b) { s += (b % 36).toString(36); }); return 'r' + s; }
+  function sendReport(r) {
+    var f = { cat: { stringValue: r.cat }, msg: { stringValue: r.msg }, lang: { stringValue: lang() }, ver: { stringValue: VER }, st: { stringValue: 'new' },
+      dev: { stringValue: window.matchMedia && matchMedia('(max-width: 899px)').matches ? 'm' : 'd' } };
+    if (r.c) {
+      f.city = { stringValue: String(r.c.key).slice(0, 120) };
+      if (r.c.cc) f.cc = { stringValue: String(r.c.cc).slice(0, 8) };
+      if (r.c.tab) f.tab = { stringValue: String(r.c.tab).slice(0, 12) };
+      if (r.c.metric) f.metric = { stringValue: String(r.c.metric).slice(0, 16) };
+    }
+    var body = { writes: [{ update: { name: DOC + '/reports/' + rid(), fields: f }, updateTransforms: [{ fieldPath: 'ts', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] };
+    return post(API + ':commit?key=' + encodeURIComponent(cfg.apiKey), body).then(function (res) { return res.ok; }).catch(function () { return false; });
+  }
+
+  /* footer link */
+  function footLink() {
+    var p = document.getElementById('rptfoot'); if (!p) return;
+    p.hidden = !ok; if (!ok) return;
+    var b = p.querySelector('button'); if (b) b.textContent = RTx().foot;
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button[data-rptfoot]');
+    if (b) { var cx = window.__wci && window.__wci.rptCtx ? window.__wci.rptCtx() : null; openReport(cx); }
+  });
+  new MutationObserver(function () { footLink(); renderNotice(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  document.addEventListener('DOMContentLoaded', footLink); footLink();
+
+  window.WCITM = {
+    on: ok, ver: VER, cfg: ok ? cfg : null, track: track, err: function (ty, m) { errTrack(ty, m, '', 0); }, openReport: openReport, flush: flush,
+    rowHtml: function () { if (!ok) return ''; var t = RTx(); return '<p class="rptrow"><span>' + t.btnRow + '</span><button type="button" data-rpt="1">' + t.btn + '</button></p>'; },
+    optOut: function (v) { ls('wci-nt', v ? '1' : '0'); }
+  };
+})();
+</script>
+
+<script id="wci-admin">
+/* Admin screen: open the site with #admin on the end of the address. Sign-in is Google (Firebase Auth);
+   the real lock is the Firestore security rules, which only let the admin e-mail read the statistics. */
+(function () {
+  var CFG = window.WCI_FB || null;
+  var SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+  var LIM = 4000;
+  var ov = null, FB = null, user = null, tab = 'overview', cache = {}, reportsCache = null, noticeCache, scoreCache = null, byKey = null;
+  var range = { preset: 30, from: '', to: '' };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nf(n) { return Math.round(n).toLocaleString('ko-KR'); }
+  function $(id) { return document.getElementById(id); }
+  function A() { return window.__wci && window.__wci.adm; }
+  function kstNow() { return new Date(Date.now() + 9 * 3600e3); }
+  function ymd(d) { return d.toISOString().slice(0, 10).replace(/-/g, ''); }
+  function addDays(s, n) { return ymd(new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8) + n))); }
+  function dash(s) { return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8); }
+  function undash(s) { return String(s).replace(/-/g, ''); }
+  function resolveRange() {
+    var today = ymd(kstNow());
+    if (range.preset) { range.to = today; range.from = addDays(today, -(range.preset - 1)); }
+    return range;
+  }
+  function daysList(a, b) { var out = [], d = a, n = 0; while (d <= b && n++ < 400) { out.push(d); d = addDays(d, 1); } return out; }
+
+  /* ---------- data adapters ---------- */
+  function realAdapter() {
+    var A_, Au, S, app, auth, db;
+    return {
+      init: function () {
+        return Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore.js')]).then(function (m) {
+          A_ = m[0]; Au = m[1]; S = m[2];
+          app = A_.initializeApp({ apiKey: CFG.apiKey, authDomain: CFG.authDomain, projectId: CFG.projectId, appId: CFG.appId });
+          auth = Au.getAuth(app); db = S.getFirestore(app);
+        });
+      },
+      onAuth: function (cb) { return Au.onAuthStateChanged(auth, function (u) { cb(u ? { email: u.email, verified: !!u.emailVerified } : null); }); },
+      signIn: function () { return Au.signInWithPopup(auth, new Au.GoogleAuthProvider()); },
+      signOut: function () { return Au.signOut(auth); },
+      counts: function (kind, from, to) {
+        var q = S.query(S.collection(db, 'c'), S.where(S.documentId(), '>=', kind + '_' + from), S.where(S.documentId(), '<', kind + '_' + addDays(to, 1)), S.limit(LIM));
+        return S.getDocs(q).then(function (snap) {
+          var rows = snap.docs.map(function (d) { var id = d.id; return { day: id.substr(kind.length + 1, 8), key: id.slice(kind.length + 10), n: d.data().n || 0 }; });
+          return { rows: rows, truncated: snap.size >= LIM };
+        });
+      },
+      getNotice: function () { return S.getDoc(S.doc(db, 'config', 'notice')).then(function (d) { return d.exists() ? d.data() : null; }); },
+      setNotice: function (n) { return S.setDoc(S.doc(db, 'config', 'notice'), Object.assign({}, n, { updatedAt: S.serverTimestamp() })); },
+      reports: function () {
+        return S.getDocs(S.query(S.collection(db, 'reports'), S.orderBy('ts', 'desc'), S.limit(300))).then(function (snap) {
+          return snap.docs.map(function (d) { var x = d.data(); x.id = d.id; x.ts = x.ts && x.ts.toDate ? x.ts.toDate() : null; return x; });
+        });
+      },
+      setReportStatus: function (id, st) { return S.updateDoc(S.doc(db, 'reports', id), { st: st }); },
+      delReport: function (id) { return S.deleteDoc(S.doc(db, 'reports', id)); }
+    };
+  }
+
+  /* ---------- shell ---------- */
+  var TABS = [['overview', '개요'], ['cities', '조회 도시'], ['scores', '도시점수 순위'], ['search', '검색어'], ['pairs', '비교 도시'], ['refs', '유입 경로'], ['guide', '가이드 이탈'], ['errors', '에러'], ['health', '데이터 현황판'], ['notice', '공지 배너'], ['reports', '오류 제보함']];
+  var STATS = { overview: 1, cities: 1, search: 1, pairs: 1, refs: 1, guide: 1, errors: 1 };
+
+  function open() {
+    if (!ov) build();
+    ov.hidden = false; document.documentElement.classList.add('admopen');
+    if (!A()) { setTimeout(open, 300); return; }
+    start();
+  }
+  function close(fromHash) {
+    if (!ov) return; ov.hidden = true; document.documentElement.classList.remove('admopen');
+    if (!fromHash && location.hash === '#admin') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; } }
+  }
+  function build() {
+    ov = document.createElement('div'); ov.className = 'adm'; ov.id = 'adm'; ov.hidden = true;
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '관리자');
+    ov.innerHTML = '<div class="adm-top"><strong class="adm-ttl">관리자</strong><span class="adm-who" id="adm-who"></span><button type="button" class="adm-b" id="adm-out" hidden>로그아웃</button><button type="button" class="adm-b adm-xx" id="adm-x" aria-label="닫기">✕</button></div><div id="adm-body" class="adm-body"></div>';
+    document.body.appendChild(ov);
+    $('adm-x').addEventListener('click', function () { close(); });
+    $('adm-out').addEventListener('click', function () { if (FB) FB.signOut(); });
+    ov.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) close(); });
+    ov.addEventListener('click', onClick);
+    ov.addEventListener('change', onChange);
+  }
+  function body(h) { $('adm-body').innerHTML = h; }
+  function start() {
+    if (!CFG || !CFG.apiKey || /^YOUR/i.test(CFG.apiKey)) { body('<div class="adm-card"><h2>Firebase가 꺼져 있습니다</h2><p>사이트와 같은 폴더에 <code>fb-config.js</code>가 없거나 값이 비어 있습니다. 안내서(FIREBASE-SETUP.md)의 설정 단계를 먼저 진행해 주세요.</p></div>'); return; }
+    if (FB) { render(); return; }
+    body('<p class="adm-msg">불러오는 중…</p>');
+    FB = window.__wciFbMock || realAdapter();
+    Promise.resolve(FB.init()).then(function () {
+      FB.onAuth(function (u) { user = u; render(); });
+    }).catch(function (e) { FB = null; body('<div class="adm-card"><h2>Firebase를 불러오지 못했어요</h2><p>' + esc(e && e.message || e) + '</p><p>인터넷 연결과 광고 차단 설정을 확인해 주세요. (www.gstatic.com 접속이 필요합니다)</p></div>'); });
+  }
+  function isAdmin() { return !!(user && user.verified !== false && CFG.adminEmail && user.email && user.email.toLowerCase() === String(CFG.adminEmail).toLowerCase()); }
+  function render() {
+    $('adm-out').hidden = !user; $('adm-who').textContent = user ? user.email : '';
+    if (!user) {
+      body('<div class="adm-card"><h2>관리자 로그인</h2><p>관리자로 등록한 구글 계정으로 로그인하세요. 다른 계정은 통계를 읽을 수 없습니다.</p><button type="button" class="adm-b adm-p" data-a="signin">Google로 로그인</button><p class="adm-msg" id="adm-err"></p></div>'); return;
+    }
+    if (!isAdmin()) {
+      body('<div class="adm-card"><h2>권한이 없습니다</h2><p><b>' + esc(user.email) + '</b> 계정은 관리자로 등록되어 있지 않습니다. 로그아웃한 뒤 관리자 계정으로 다시 로그인해 주세요.</p></div>'); return;
+    }
+    try { localStorage.setItem('wci-nt', '1'); } catch (e) { /* ignore */ }   // keep your own visits out of the statistics
+    var nav = TABS.map(function (t) { return '<button type="button" role="tab" class="adm-tab' + (t[0] === tab ? ' on' : '') + '" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('');
+    var rg = resolveRange();
+    var per = STATS[tab] ? '<div class="adm-per"><span>기간</span>' + [[7, '7일'], [30, '30일'], [90, '90일']].map(function (p) { return '<button type="button" class="adm-b' + (range.preset === p[0] ? ' on' : '') + '" data-per="' + p[0] + '">' + p[1] + '</button>'; }).join('') +
+      '<input type="date" id="adm-from" value="' + dash(rg.from) + '" aria-label="시작일"> ~ <input type="date" id="adm-to" value="' + dash(rg.to) + '" aria-label="종료일"><button type="button" class="adm-b" data-a="apply">적용</button><span class="adm-hint">한국 시간 기준 · 집계는 방문자 브라우저가 보낸 값이라 참고용입니다</span></div>' : '';
+    body('<div class="adm-nav" role="tablist">' + nav + '</div>' + per + '<div id="adm-sec" class="adm-sec"><p class="adm-msg">불러오는 중…</p></div>');
+    section();
+  }
+  function onClick(e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.tab) { tab = b.dataset.tab; render(); return; }
+    if (b.dataset.per) { range.preset = parseInt(b.dataset.per, 10); render(); return; }
+    var a = b.dataset.a;
+    if (a === 'signin') { FB.signIn().catch(function (er) { var m = $('adm-err'); if (m) m.textContent = '로그인하지 못했어요: ' + (er && er.code || er && er.message || er) + ' (Firebase 콘솔의 승인된 도메인에 이 사이트 주소가 있는지 확인하세요)'; }); }
+    else if (a === 'apply') { var f = undash($('adm-from').value), t = undash($('adm-to').value); if (f && t && f <= t) { range.preset = 0; range.from = f; range.to = t; render(); } }
+    else if (a === 'more') { moreScores(); }
+    else if (a === 'pubnotice') { saveNotice(true); } else if (a === 'offnotice') { saveNotice(false); }
+    else if (a === 'rst') { var id = b.dataset.id, st = b.dataset.st; FB.setReportStatus(id, st).then(function () { reportsCache = null; section(); }).catch(showErr); }
+    else if (a === 'del') { if (b.dataset.arm === '1') { FB.delReport(b.dataset.id).then(function () { reportsCache = null; section(); }).catch(showErr); } else { b.dataset.arm = '1'; b.textContent = '정말 삭제'; b.classList.add('adm-danger'); } }
+    else if (a === 'view') { var c = A().cities[parseInt(b.dataset.id, 10)]; if (c) { close(); A().select(c.id, { fromLink: true }); } }
+    else if (a === 'optout') { try { localStorage.setItem('wci-nt', '0'); } catch (e2) { /* ignore */ } b.textContent = '이 브라우저도 집계합니다'; }
+  }
+  function onChange(e) {
+    var t = e.target;
+    if (t.id === 'sc-reg' || t.id === 'sc-min') { scoreFilter.reg = $('sc-reg').value; scoreFilter.min5 = $('sc-min').checked; scoreFilter.shown = 100; scoresView(); }
+    else if (t.id === 'rp-f') { reportFilter = t.value; reportsView(); }
+    else if (t.id === 'hl-m' || t.id === 'hl-m2') { healthView(); }
+  }
+  function showErr(e) {
+    var m = e && e.code === 'permission-denied' ? '권한이 없어요. 보안 규칙의 관리자 이메일과 fb-config.js의 adminEmail이 같은지 확인하세요.' : (e && (e.message || e.code) || String(e));
+    var s = $('adm-sec'); if (s) s.insertAdjacentHTML('afterbegin', '<p class="adm-err">' + esc(m) + '</p>');
+  }
+  function section() {
+    var s = $('adm-sec'); if (!s) return;
+    var f = { overview: overview, cities: cities, scores: scores, search: searches, pairs: pairs, refs: refs, guide: guide, errors: errors, health: health, notice: noticeView, reports: reportsLoad }[tab];
+    Promise.resolve().then(f).catch(function (e) { s.innerHTML = ''; showErr(e); });
+  }
+
+  /* ---------- helpers ---------- */
+  function get(kind) {
+    var rg = resolveRange(), k = kind + '|' + rg.from + '|' + rg.to;
+    if (cache[k]) return Promise.resolve(cache[k]);
+    return FB.counts(kind, rg.from, rg.to).then(function (r) { cache[k] = r; return r; });
+  }
+  function agg(r) {
+    var m = {}, tot = 0, byDay = {};
+    r.rows.forEach(function (x) { m[x.key] = (m[x.key] || 0) + x.n; tot += x.n; byDay[x.day] = (byDay[x.day] || 0) + x.n; });
+    var list = Object.keys(m).map(function (k) { return { key: k, n: m[k] }; }).sort(function (a, b) { return b.n - a.n; });
+    return { list: list, total: tot, byDay: byDay, truncated: r.truncated };
+  }
+  function warnTrunc(ag) { return ag.truncated ? '<p class="adm-err">자료가 많아 일부만 읽었습니다(' + LIM + '건). 기간을 줄여 보세요.</p>' : ''; }
+  function table(cols, rows, cls) {
+    if (!rows.length) return '<p class="adm-msg">아직 기록이 없습니다.</p>';
+    return '<div class="adm-tw"><table class="adm-t ' + (cls || '') + '"><thead><tr>' + cols.map(function (c) { return '<th' + (c[1] ? ' class="' + c[1] + '"' : '') + '>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr>' + r.map(function (v, i) { return '<td' + (cols[i][1] ? ' class="' + cols[i][1] + '"' : '') + '>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function bar(v, max) { return '<span class="adm-bar"><i style="width:' + Math.max(2, max ? v / max * 100 : 0).toFixed(1) + '%"></i></span>'; }
+  function keyIndex() { if (byKey) return byKey; byKey = {}; A().cities.forEach(function (c) { if (!c.hide) byKey[A().cityKey(c)] = c; }); return byKey; }
+  function cityLabel(key) {
+    var c = keyIndex()[key];
+    if (!c) return esc(key.replace('|', ' · ').replace(/#\d+$/, ''));
+    return '<b>' + esc(A().plainName(c)) + '</b> <span class="adm-sub">' + esc(A().country(c.cc)) + '</span>';
+  }
+  function chart(byDay, label) {
+    var rg = resolveRange(), days = daysList(rg.from, rg.to), vals = days.map(function (d) { return byDay[d] || 0; }), mx = Math.max.apply(null, vals.concat([1]));
+    var W = 640, H = 120, bw = W / days.length;
+    var bars = vals.map(function (v, i) { var h = v / mx * (H - 18); return '<rect x="' + (i * bw + 1).toFixed(1) + '" y="' + (H - 4 - h).toFixed(1) + '" width="' + Math.max(1, bw - 2).toFixed(1) + '" height="' + Math.max(h, v ? 1 : 0).toFixed(1) + '" rx="1.5"><title>' + dash(days[i]) + ': ' + nf(v) + '</title></rect>'; }).join('');
+    return '<figure class="adm-ch"><figcaption>' + label + ' <span class="adm-sub">최대 ' + nf(mx) + ' / 일</span></figcaption><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + ' 일별 막대 그래프" preserveAspectRatio="none">' + bars + '</svg><div class="adm-ax"><span>' + dash(days[0]) + '</span><span>' + dash(days[days.length - 1]) + '</span></div></figure>';
+  }
+  function put(h) { var s = $('adm-sec'); if (s) s.innerHTML = h; }
+
+  /* ---------- sections ---------- */
+  function overview() {
+    return Promise.all(['visit', 'city', 'search', 'search0', 'pair', 'guide', 'err'].map(function (k) { return get(k).then(agg); })).then(function (r) {
+      var v = r[0], g = r[5];
+      var open = g.list.filter(function (x) { return x.key === 'open'; })[0];
+      var card = function (t, n, s) { return '<div class="adm-kpi"><span>' + t + '</span><b>' + nf(n) + '</b>' + (s ? '<em>' + s + '</em>' : '') + '</div>'; };
+      var rp = reportsCache ? reportsCache.filter(function (x) { return x.st === 'new'; }).length : null;
+      put('<div class="adm-kpis">' + card('방문(세션)', v.total) + card('도시 조회', r[1].total) + card('검색', r[2].total + r[3].total, '결과 없음 ' + nf(r[3].total)) + card('도시 비교', r[4].total) + card('가이드 시작', open ? open.n : 0) + card('에러', r[6].total) + '</div>' +
+        chart(v.byDay, '일별 방문(세션)') + chart(r[1].byDay, '일별 도시 조회') +
+        '<p class="adm-hint">방문(세션)은 한 브라우저 탭을 연 횟수이고, 도시 조회는 선택 횟수입니다. 같은 사람이 여러 번 눌러도 모두 셉니다.' + (rp != null ? ' 새 오류 제보: ' + rp + '건' : '') + '</p>' +
+        '<p class="adm-hint"><button type="button" class="adm-b" data-a="optout">이 브라우저의 방문을 다시 집계하기</button></p>');
+    });
+  }
+  function cities() {
+    return get('city').then(agg).then(function (ag) {
+      var top = ag.list.slice(0, 50), mx = top.length ? top[0].n : 1;
+      put(warnTrunc(ag) + '<h2>많이 조회한 도시 <span class="adm-sub">총 ' + nf(ag.total) + '회</span></h2>' + table([['#', 'r'], ['도시'], ['조회', 'r'], [''], ['현재 도시점수', 'r']],
+        top.map(function (x, i) {
+          var c = keyIndex()[x.key], sc = c ? A().scoresOf(c).overall : null;
+          return [i + 1, cityLabel(x.key), nf(x.n), bar(x.n, mx), sc == null ? '–' : Math.round(sc)];
+        })));
+    });
+  }
+  var scoreFilter = { reg: 'ALL', min5: true, shown: 100, sort: 'overall' };
+  function scores() {
+    put('<p class="adm-msg">도시점수를 계산하는 중…</p>');
+    return new Promise(function (res) { setTimeout(res, 30); }).then(function () {
+      if (!scoreCache) {
+        scoreCache = [];
+        A().cities.forEach(function (c) {
+          if (c.hide) return;
+          var sc = A().scoresOf(c); if (sc.overall == null) return;
+          var axes = {}, n = 0; sc.forEach(function (a) { axes[a.k] = a.v; if (a.v != null) n++; });
+          scoreCache.push({ c: c, o: sc.overall, axes: axes, n: n });
+        });
+      }
+      scoresView();
+    });
+  }
+  function scoresView() {
+    var T = A().CS().axes, keys = A().AXES.map(function (x) { return x[0]; });
+    var list = scoreCache.filter(function (x) { return (scoreFilter.reg === 'ALL' || x.c.reg === scoreFilter.reg) && (!scoreFilter.min5 || x.n >= 5); });
+    var sk = scoreFilter.sort;
+    list.sort(function (a, b) { var av = sk === 'overall' ? a.o : a.axes[sk], bv = sk === 'overall' ? b.o : b.axes[sk]; return (bv == null ? -1 : bv) - (av == null ? -1 : av); });
+    var regs = [['ALL', '전체'], ['EA', '동아시아'], ['WA', '서아시아'], ['EU', '유럽'], ['NA', '북미'], ['SA', '남미'], ['AF', '아프리카'], ['OC', '오세아니아']];
+    var head = [['#', 'r'], ['도시'], ['종합', 'r']].concat(keys.map(function (k) { return [T[k], 'r']; })).concat([['축 수', 'r']]);
+    var rows = list.slice(0, scoreFilter.shown).map(function (x, i) {
+      return [i + 1, '<b>' + esc(A().plainName(x.c)) + '</b> <span class="adm-sub">' + esc(A().country(x.c.cc)) + '</span>', '<b>' + Math.round(x.o) + '</b>'].concat(keys.map(function (k) { return x.axes[k] == null ? '–' : Math.round(x.axes[k]); })).concat([x.n + '/6']);
+    });
+    var tbl = table(head, rows);
+    tbl = tbl.replace(/<th( class="r")?>([^<]*)<\/th>/g, function (m, c, t) { var k = t === '종합' ? 'overall' : keys.filter(function (kk) { return T[kk] === t; })[0]; return k ? '<th class="r"><button type="button" class="adm-sort' + (sk === k ? ' on' : '') + '" data-sort="' + k + '">' + t + (sk === k ? ' ▼' : '') + '</button></th>' : m; });
+    put('<h2>도시점수 순위 <span class="adm-sub">' + nf(list.length) + '개 도시</span></h2><div class="adm-filters"><label>지역 <select id="sc-reg">' + regs.map(function (r) { return '<option value="' + r[0] + '"' + (scoreFilter.reg === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label><input type="checkbox" id="sc-min"' + (scoreFilter.min5 ? ' checked' : '') + '> 6개 축 중 5개 이상 자료가 있는 도시만</label></div>' + tbl +
+      (list.length > scoreFilter.shown ? '<p><button type="button" class="adm-b" data-a="more">더 보기 (+100)</button></p>' : '') +
+      '<p class="adm-hint">사이트 비교창의 ‘종합’ 점수와 같은 값(6개 축의 평균)입니다. 열 이름을 누르면 그 축으로 정렬합니다.</p>');
+    $('adm-sec').querySelectorAll('.adm-sort').forEach(function (b) { b.addEventListener('click', function () { scoreFilter.sort = b.dataset.sort; scoreFilter.shown = 100; scoresView(); }); });
+  }
+  function moreScores() { scoreFilter.shown += 100; scoresView(); }
+  function searches() {
+    return Promise.all([get('search').then(agg), get('search0').then(agg)]).then(function (r) {
+      var f = function (ag) { var top = ag.list.slice(0, 50), mx = top.length ? top[0].n : 1; return table([['#', 'r'], ['검색어'], ['횟수', 'r'], ['']], top.map(function (x, i) { return [i + 1, esc(x.key), nf(x.n), bar(x.n, mx)]; })); };
+      put(warnTrunc(r[0]) + warnTrunc(r[1]) + '<h2>검색어 순위 <span class="adm-sub">총 ' + nf(r[0].total) + '회</span></h2>' + f(r[0]) + '<h2>결과가 없던 검색어 <span class="adm-sub">총 ' + nf(r[1].total) + '회</span></h2><p class="adm-hint">사람들이 찾았지만 데이터에 없던 도시·나라입니다. 다음에 추가할 도시의 후보로 쓰세요.</p>' + f(r[1]));
+    });
+  }
+  function pairs() {
+    return get('pair').then(agg).then(function (ag) {
+      var top = ag.list.slice(0, 50), mx = top.length ? top[0].n : 1;
+      put(warnTrunc(ag) + '<h2>많이 비교된 도시 <span class="adm-sub">총 ' + nf(ag.total) + '회</span></h2>' + table([['#', 'r'], ['도시 쌍'], ['횟수', 'r'], ['']], top.map(function (x, i) {
+        var p = x.key.split('~~'); return [i + 1, cityLabel(p[0]) + ' <span class="adm-sub">vs</span> ' + (p[1] ? cityLabel(p[1]) : ''), nf(x.n), bar(x.n, mx)];
+      })) + '<p class="adm-hint">랜덤 도시 비교도 포함됩니다.</p>');
+    });
+  }
+  function refs() {
+    return get('ref').then(agg).then(function (ag) {
+      var top = ag.list.slice(0, 40), mx = top.length ? top[0].n : 1;
+      put(warnTrunc(ag) + '<h2>유입 경로 <span class="adm-sub">총 ' + nf(ag.total) + '회</span></h2>' + table([['#', 'r'], ['경로'], ['방문', 'r'], ['비율', 'r'], ['']], top.map(function (x, i) {
+        return [i + 1, esc(x.key === 'direct' ? 'direct (주소 직접 입력·북마크·앱 공유 등)' : x.key), nf(x.n), (x.n / ag.total * 100).toFixed(1) + '%', bar(x.n, mx)];
+      })) + '<p class="adm-hint">세션당 한 번, 이전 페이지(리퍼러)의 도메인만 기록합니다. 주소에 utm_source가 있으면 utm:이름으로 나옵니다.</p>');
+    });
+  }
+  var GSTEPS = ['순위 탭', '행정구역 vs 도시권', '두 도시 비교', '랜덤 도시와 비교', '국가 선택'];
+  function guide() {
+    return get('guide').then(agg).then(function (ag) {
+      var m = {}; ag.list.forEach(function (x) { m[x.key] = x.n; });
+      var g = function (k) { return m[k] || 0; }, open = g('open');
+      var rows = [['가이드 열기', open, null]];
+      for (var i = 1; i <= 5; i++) rows.push([i + '단계 · ' + GSTEPS[i - 1] + ' 도달', g('s' + i), g('s' + (i - 1 || 0))]);
+      rows.push(['끝까지 봄', g('done'), g('s5')]);
+      var out = rows.map(function (r, i) {
+        var prev = i === 0 ? null : (i === 1 ? open : rows[i - 1][1]);
+        var drop = prev ? Math.max(0, (prev - r[1]) / prev * 100) : null;
+        return [esc(r[0]), nf(r[1]), open ? (r[1] / open * 100).toFixed(0) + '%' : '–', bar(r[1], open || 1), drop == null ? '' : '<span class="' + (drop >= 40 ? 'adm-warn' : '') + '">−' + drop.toFixed(0) + '%</span>'];
+      });
+      var closes = [1, 2, 3, 4, 5].map(function (i) { return [i + '단계 · ' + GSTEPS[i - 1], nf(g('x' + i))]; });
+      put(warnTrunc(ag) + '<h2>가이드 이탈 지점</h2>' + table([['단계'], ['횟수', 'r'], ['시작 대비', 'r'], [''], ['이전 단계 대비 감소', 'r']], out) +
+        '<h2>어느 단계에서 닫았나</h2>' + table([['닫은 위치'], ['횟수', 'r']], closes) +
+        '<p class="adm-hint">‘도달’은 그 단계 화면을 한 번이라도 본 횟수, ‘끝까지 봄’은 마지막 단계 애니메이션을 끝까지 재생했거나 마지막에서 ‘처음부터’를 누른 횟수입니다. 자동 재생이라 앞 단계는 대부분 도달합니다. 닫은 위치를 함께 보세요.</p>');
+    });
+  }
+  function errors() {
+    return get('err').then(function (r) {
+      var m = {}, last = {};
+      r.rows.forEach(function (x) { m[x.key] = (m[x.key] || 0) + x.n; if (!last[x.key] || x.day > last[x.key]) last[x.key] = x.day; });
+      var list = Object.keys(m).map(function (k) { return { k: k, n: m[k], d: last[k] }; }).sort(function (a, b) { return b.n - a.n; });
+      var tot = list.reduce(function (a, x) { return a + x.n; }, 0);
+      put((r.truncated ? warnTrunc({ truncated: true }) : '') + '<h2>에러 <span class="adm-sub">총 ' + nf(tot) + '회 · ' + list.length + '종류</span></h2>' + table([['횟수', 'r'], ['버전'], ['종류'], ['내용'], ['마지막', 'r']], list.slice(0, 60).map(function (x) {
+        var p = x.k.split('|'); var ver = p[0], type = p[1] || '', msg = p.slice(2).join('|');
+        return [nf(x.n), esc(ver), esc(type), '<code>' + esc(msg) + '</code>', dash(x.d)];
+      })) + '<p class="adm-hint">종류 load는 지도·경계 파일을 못 받은 경우, js는 스크립트 오류, promise는 처리되지 않은 비동기 오류입니다. 한 방문자당 최대 5건만 보냅니다.</p>');
+    });
+  }
+
+  /* data health: computed from the data in the page, no Firestore needed */
+  function metricKeys() {
+    var a = A(), L = a.L().labels, ks = [], nk = [];
+    Object.keys(L).forEach(function (k) {
+      var any = false, num = false;
+      for (var i = 0; i < a.cities.length; i++) { var c = a.cities[i]; if (c.hide) continue; var v = c[k]; if (v != null) { any = true; if (typeof v === 'number') num = true; if (any && num) break; } }
+      if (any) ks.push(k); if (num) nk.push(k);
+    });
+    return { all: ks, num: nk };
+  }
+  function health() {
+    var a = A(), L = a.L().labels, N = 0, REG = ['EA', 'WA', 'EU', 'NA', 'SA', 'AF', 'OC'], RN = { EA: '동아시아', WA: '서아시아', EU: '유럽', NA: '북미', SA: '남미', AF: '아프리카', OC: '오세아니아' };
+    var MK = metricKeys(), cnt = {}, regN = {}, regC = {};
+    REG.forEach(function (r) { regN[r] = 0; regC[r] = {}; });
+    MK.all.forEach(function (k) { cnt[k] = 0; REG.forEach(function (r) { regC[r][k] = 0; }); });
+    a.cities.forEach(function (c) {
+      if (c.hide) return; N++; if (regN[c.reg] != null) regN[c.reg]++;
+      MK.all.forEach(function (k) { if (c[k] != null) { cnt[k]++; if (regC[c.reg]) regC[c.reg][k]++; } });
+    });
+    var heat = function (p) { return '<td class="r adm-hm" style="--p:' + p.toFixed(2) + '">' + Math.round(p * 100) + '%</td>'; };
+    var rowsK = MK.all.slice().sort(function (x, y) { return cnt[x] - cnt[y]; }).map(function (k) {
+      return '<tr><td>' + esc(L[k]) + '</td><td class="r">' + nf(cnt[k]) + '</td><td class="r">' + (cnt[k] / N * 100).toFixed(1) + '%</td><td>' + bar(cnt[k], N) + '</td>' + REG.map(function (r) { return heat(regN[r] ? regC[r][k] / regN[r] : 0); }).join('') + '</tr>';
+    }).join('');
+    var mopts = MK.all.map(function (k) { return '<option value="' + k + '">' + esc(L[k]) + '</option>'; }).join('');
+    var nopts = MK.num.map(function (k) { return '<option value="' + k + '">' + esc(L[k]) + '</option>'; }).join('');
+    var lc = a.lowcov(), lcRows = Object.keys(lc).map(function (k) { return [esc(L[k] || k), esc((lc[k] || []).map(function (cc) { return a.country(cc); }).join(', '))]; });
+    var ax = {}, scored = 0; a.AXES.forEach(function (x) { ax[x[0]] = 0; });
+    a.cities.forEach(function (c) { if (c.hide) return; var sc = a.scoresOf(c); if (sc.overall != null) scored++; sc.forEach(function (x) { if (x.v == null) ax[x.k]++; }); });
+    var T = a.CS().axes;
+    put('<h2>데이터 현황판 <span class="adm-sub">표시 대상 도시 ' + nf(N) + '곳</span></h2>' +
+      '<h3>지표별 자료 채움률 <span class="adm-sub">낮은 순</span></h3><div class="adm-tw"><table class="adm-t"><thead><tr><th>지표</th><th class="r">도시 수</th><th class="r">채움률</th><th></th>' + REG.map(function (r) { return '<th class="r">' + RN[r] + '</th>'; }).join('') + '</tr></thead><tbody>' + rowsK + '</tbody></table></div><p class="adm-hint">전체 도시(소도시 포함)를 기준으로 한 비율입니다. 물가·방문객처럼 큰 도시만 수집하는 지표는 낮게 나오는 게 정상이고, 같은 지표 안에서 지역 간 차이가 큰 칸이 보완 대상입니다.</p>' +
+      '<h3>도시점수</h3><p>점수를 계산할 수 있는 도시: <b>' + nf(scored) + '</b>곳 (' + (scored / N * 100).toFixed(1) + '%)</p>' +
+      table([['축'], ['자료 없는 도시', 'r'], ['비율', 'r']], a.AXES.map(function (x) { return [esc(T[x[0]]), nf(ax[x[0]]), (ax[x[0]] / N * 100).toFixed(1) + '%']; })) +
+      '<h3>자료가 부족한 나라</h3><label class="adm-filters">지표 <select id="hl-m">' + mopts + '</select></label><div id="hl-c"></div>' +
+      '<h3>이상치 후보</h3><label class="adm-filters">지표 <select id="hl-m2">' + nopts + '</select></label><div id="hl-o"></div>' +
+      (lcRows.length ? '<h3>자료가 없다고 안내 중인 나라</h3>' + table([['지표'], ['나라']], lcRows) : ''));
+    healthView();
+  }
+  function healthView() {
+    var a = A(), L = a.L().labels, k = $('hl-m').value, k2 = $('hl-m2').value;
+    var by = {};
+    a.cities.forEach(function (c) { if (c.hide) return; var o = by[c.cc] || (by[c.cc] = { n: 0, h: 0 }); o.n++; if (c[k] != null) o.h++; });
+    var low = Object.keys(by).filter(function (cc) { return by[cc].n >= 10; }).map(function (cc) { return { cc: cc, n: by[cc].n, h: by[cc].h, p: by[cc].h / by[cc].n }; }).sort(function (x, y) { return x.p - y.p || y.n - x.n; }).slice(0, 15);
+    $('hl-c').innerHTML = table([['나라'], ['도시 수', 'r'], ['자료 있음', 'r'], ['채움률', 'r']], low.map(function (x) { return [esc(a.country(x.cc)), nf(x.n), nf(x.h), (x.p * 100).toFixed(0) + '%']; })) + '<p class="adm-hint">도시가 10곳 이상인 나라만, 채움률이 낮은 순입니다.</p>';
+    var vals = [];
+    a.cities.forEach(function (c) { if (!c.hide && typeof c[k2] === 'number' && isFinite(c[k2])) vals.push(c); });
+    var pos = vals.length && vals.every(function (c) { return c[k2] > 0; });
+    var f = function (c) { return pos ? Math.log10(c[k2]) : c[k2]; };
+    var xs = vals.map(f).sort(function (x, y) { return x - y; }), med = xs[Math.floor(xs.length / 2)] || 0;
+    var dev = xs.map(function (x) { return Math.abs(x - med); }).sort(function (x, y) { return x - y; }), mad = dev[Math.floor(dev.length / 2)] || 1e-9;
+    var z = vals.map(function (c) { return { c: c, z: 0.6745 * (f(c) - med) / mad }; }).sort(function (x, y) { return Math.abs(y.z) - Math.abs(x.z); }).slice(0, 15);
+    $('hl-o').innerHTML = table([['도시'], ['값', 'r'], ['편차(z)', 'r']], z.map(function (x) { return ['<b>' + esc(a.plainName(x.c)) + '</b> <span class="adm-sub">' + esc(a.country(x.c.cc)) + '</span>', esc(String(+x.c[k2].toFixed ? +x.c[k2].toFixed(2) : x.c[k2])), x.z.toFixed(1)]; })) +
+      '<p class="adm-hint">' + esc(L[k2]) + ' 값 중 중앙값에서 가장 멀리 떨어진 15곳입니다' + (pos ? '(로그 척도)' : '') + '. 틀린 값이라는 뜻이 아니라, 먼저 확인해 볼 후보입니다.</p>';
+  }
+
+  var notice = null;
+  function noticeView() {
+    return FB.getNotice().then(function (n) {
+      notice = n || { on: false, level: 'info', ko: '', en: '', link: '' };
+      put('<h2>공지 배너</h2><p class="adm-hint">사이트 맨 위에 한 줄로 표시됩니다. 방문자가 ✕로 닫으면 다음 공지가 올라올 때까지 다시 보이지 않습니다. 반영까지 새로고침 한 번이면 됩니다.</p>' +
+        '<div class="adm-form"><label>상태 <b>' + (notice.on ? '표시 중' : '꺼짐') + '</b></label>' +
+        '<label>종류 <select id="nt-lv"><option value="info"' + (notice.level !== 'warn' ? ' selected' : '') + '>안내</option><option value="warn"' + (notice.level === 'warn' ? ' selected' : '') + '>중요(강조색)</option></select></label>' +
+        '<label>한국어 <textarea id="nt-ko" rows="2" maxlength="200">' + esc(notice.ko) + '</textarea></label>' +
+        '<label>English <textarea id="nt-en" rows="2" maxlength="200">' + esc(notice.en) + '</textarea></label>' +
+        '<label>링크(선택, https://로 시작) <input type="url" id="nt-ln" value="' + esc(notice.link) + '" placeholder="https://"></label>' +
+        '<div class="adm-row"><button type="button" class="adm-b adm-p" data-a="pubnotice">저장하고 표시</button><button type="button" class="adm-b" data-a="offnotice">배너 끄기</button></div><p class="adm-msg" id="nt-msg"></p></div>');
+    });
+  }
+  function saveNotice(on) {
+    var ko = $('nt-ko').value.trim(), en = $('nt-en').value.trim(), ln = $('nt-ln').value.trim(), msg = $('nt-msg');
+    if (on && !ko && !en) { msg.textContent = '내용을 한 가지 언어라도 적어 주세요.'; return; }
+    if (ln && !/^https:\/\//i.test(ln)) { msg.textContent = '링크는 https://로 시작해야 합니다.'; return; }
+    FB.setNotice({ on: on, level: $('nt-lv').value, ko: ko, en: en, link: ln, id: String(Date.now()) }).then(function () { msg.textContent = on ? '저장했습니다. 사이트를 새로고침하면 보입니다.' : '배너를 껐습니다.'; noticeView(); }).catch(showErr);
+  }
+  var reportFilter = 'new';
+  var CATS = { value: '수치가 틀림', bounds: '위치·범위가 틀림', name: '이름·소속 국가', missing: '자료 누락', bug: '화면·기능 문제', other: '기타' };
+  function reportsLoad() {
+    return (reportsCache ? Promise.resolve(reportsCache) : FB.reports().then(function (r) { reportsCache = r; return r; })).then(function () { reportsView(); });
+  }
+  function reportsView() {
+    var all = reportsCache || [], nNew = all.filter(function (x) { return x.st === 'new'; }).length;
+    var list = all.filter(function (x) { return reportFilter === 'all' || (x.st || 'new') === reportFilter; });
+    var cards = list.map(function (x) {
+      var c = x.city ? keyIndex()[x.city] : null, when = x.ts && x.ts.getTime ? new Date(x.ts.getTime() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') : '';
+      return '<article class="adm-rp' + (x.st === 'done' ? ' done' : '') + '"><header><b>' + esc(CATS[x.cat] || x.cat) + '</b>' + (x.city ? ' · ' + cityLabel(x.city) : ' · <span class="adm-sub">도시 지정 없음</span>') +
+        '<span class="adm-sub r">' + esc(when) + '</span></header><p>' + esc(x.msg) + '</p><footer><span class="adm-sub">' + esc([x.lang, x.dev === 'm' ? '모바일' : '데스크톱', x.ver, x.tab && x.metric ? x.tab + '/' + x.metric : ''].filter(Boolean).join(' · ')) + '</span>' +
+        '<span class="adm-act">' + (c ? '<button type="button" class="adm-b" data-a="view" data-id="' + c.id + '">도시 보기</button>' : '') +
+        (x.st === 'done' ? '<button type="button" class="adm-b" data-a="rst" data-id="' + esc(x.id) + '" data-st="new">다시 열기</button>' : '<button type="button" class="adm-b adm-p" data-a="rst" data-id="' + esc(x.id) + '" data-st="done">처리 완료</button>') +
+        '<button type="button" class="adm-b" data-a="del" data-id="' + esc(x.id) + '">삭제</button></span></footer></article>';
+    }).join('');
+    put('<h2>오류 제보함 <span class="adm-sub">새 제보 ' + nNew + '건 · 전체 ' + all.length + '건</span></h2><div class="adm-filters"><label>보기 <select id="rp-f"><option value="new"' + (reportFilter === 'new' ? ' selected' : '') + '>새 제보</option><option value="done"' + (reportFilter === 'done' ? ' selected' : '') + '>처리 완료</option><option value="all"' + (reportFilter === 'all' ? ' selected' : '') + '>전체</option></select></label></div>' +
+      (cards || '<p class="adm-msg">표시할 제보가 없습니다.</p>') + '<p class="adm-hint">최근 300건까지 보입니다. 삭제하면 되돌릴 수 없습니다.</p>');
+  }
+
+  window.__admOpen = open;
+  function route() { if (location.hash === '#admin') open(); else if (ov && !ov.hidden) close(true); }
+  window.addEventListener('hashchange', route);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', route); else setTimeout(route, 0);
+})();
+</script>
+
 <style id="hero-css">
 body { margin: 0; padding-top: 0; }
 /* Landing hero: "CI [pill map] TY / INDEX". Neutral black/grey palette of its own (independent of the app's navy). No hard-coded counts. */
@@ -785,6 +1383,113 @@ body { margin: 0; padding-top: 0; }
 }
 .appver { margin: 6px 0 0; padding-bottom: 8px; text-align: center; color: var(--ink-2); font-size: 12px; letter-spacing: .04em; }
 </style>
+<style id="tm-css">
+.wcn { position: relative; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; padding: 10px 48px 10px 16px; font-size: 14px; line-height: 1.5; text-align: center; background: var(--ink); color: var(--paper); }
+.wcn-warn { background: var(--accent); color: #fff; }
+.wcn-a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
+.wcn-x { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; font-size: 14px; opacity: .8; }
+.wcn-x:hover { opacity: 1; background: rgba(255, 255, 255, .16); }
+.wcn button:focus-visible, .wcn a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.rptrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 2px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+.rptrow button, .rptfoot button { font: inherit; font-size: 13px; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.rptrow button:hover, .rptfoot button:hover { border-color: var(--ink); }
+.rptfoot { margin: 6px 0 0; text-align: center; }
+.rptfoot[hidden] { display: none; }
+.rptfoot button { border: 0; padding: 4px 8px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+.rptopen, .rptopen body { overflow: hidden; }
+.rpt-ov { position: fixed; inset: 0; z-index: 1200; background: var(--scrim, rgba(0, 0, 0, .55)); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.rpt-box { width: min(480px, 100%); max-height: 100%; overflow: auto; background: var(--panel); color: var(--ink); border-radius: 16px; padding: 20px 22px 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, .4); display: flex; flex-direction: column; gap: 12px; font-family: var(--font-body); }
+.rpt-box h2 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 20px; }
+.rpt-l { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+.rpt-box select, .rpt-box textarea { font: inherit; font-size: 14px; font-weight: 400; color: var(--ink); background: var(--bg, var(--panel)); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; width: 100%; box-sizing: border-box; }
+.rpt-box textarea { resize: vertical; min-height: 96px; }
+.rpt-inc { font-size: 14px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.rpt-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.rpt-note { margin: 0; font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+.rpt-st { margin: 0; min-height: 1.3em; font-size: 13px; font-weight: 600; }
+.rpt-row { display: flex; justify-content: flex-end; gap: 8px; }
+.rpt-b { font: inherit; font-size: 14px; font-weight: 600; padding: 9px 18px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
+.rpt-b:hover { border-color: var(--ink); }
+.rpt-b.rpt-p { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.rpt-b:disabled { opacity: .5; cursor: default; }
+.rpt-ov button:focus-visible, .rpt-ov select:focus-visible, .rpt-ov textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+<style id="adm-css">
+.admopen, .admopen body { overflow: hidden; }
+.adm { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-size: 14px; line-height: 1.5; }
+.adm[hidden] { display: none; }
+.adm-top { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.adm-ttl { font-family: var(--font-display); font-size: 17px; }
+.adm-who { margin-left: auto; font-size: 12px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.adm-body { flex: 1; overflow: auto; padding: 14px 16px 60px; min-height: 0; }
+.adm-b { font: inherit; font-size: 13px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 13px; cursor: pointer; white-space: nowrap; }
+.adm-b:hover { border-color: var(--ink); }
+.adm-b.on { background: var(--strong); color: var(--on-strong); border-color: var(--strong); }
+.adm-p { background: var(--strong); color: var(--on-strong); border-color: var(--strong); }
+.adm-danger { border-color: #C0392B; color: #C0392B; }
+.adm-xx { width: 34px; height: 34px; padding: 0; border-radius: 50%; }
+.adm button:focus-visible, .adm input:focus-visible, .adm select:focus-visible, .adm textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.adm-card { max-width: 460px; margin: 8vh auto 0; padding: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.adm-card h2 { margin: 0 0 8px; font-size: 18px; }
+.adm-card code { font-size: 12px; }
+.adm-msg { color: var(--ink-2); margin: 10px 0; }
+.adm-err { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: rgba(192, 57, 43, .12); color: #B03020; }
+:root[data-theme="dark"] .adm-err { color: #FF8A7A; }
+.adm-hint { color: var(--ink-2); font-size: 12.5px; margin: 10px 0; }
+.adm-nav { display: flex; gap: 4px; overflow-x: auto; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+.adm-tab { font: inherit; font-size: 13.5px; color: var(--ink-2); background: transparent; border: 0; border-radius: 8px; padding: 7px 11px; cursor: pointer; white-space: nowrap; }
+.adm-tab:hover { background: var(--soft); color: var(--ink); }
+.adm-tab.on { background: var(--strong); color: var(--on-strong); }
+.adm-per { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; font-size: 13px; }
+.adm-per > span:first-child { color: var(--ink-2); }
+.adm-per input[type="date"], .adm select, .adm textarea, .adm input[type="url"] { font: inherit; font-size: 13px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+.adm-per .adm-hint { flex-basis: 100%; margin: 2px 0 0; }
+.adm-sec { max-width: 1100px; }
+.adm-sec h2 { margin: 18px 0 8px; font-size: 16px; font-family: var(--font-display); }
+.adm-sec h2:first-child { margin-top: 4px; }
+.adm-sec h3 { margin: 18px 0 6px; font-size: 14px; }
+.adm-sub { color: var(--ink-2); font-weight: 400; font-size: 12.5px; }
+.adm-filters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 6px 0 10px; font-size: 13px; }
+.adm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 0 0 14px; }
+.adm-kpi { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.adm-kpi span { font-size: 12px; color: var(--ink-2); }
+.adm-kpi b { font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.adm-kpi em { font-style: normal; font-size: 11.5px; color: var(--ink-2); }
+.adm-ch { margin: 0 0 14px; padding: 10px 12px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.adm-ch figcaption { font-size: 13px; margin-bottom: 4px; }
+.adm-ch svg { display: block; width: 100%; height: 120px; fill: var(--accent); }
+.adm-ax { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-2); margin-top: 2px; }
+.adm-tw { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.adm-t { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.adm-t th, .adm-t td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+.adm-t tr:last-child td { border-bottom: 0; }
+.adm-t th { font-weight: 600; font-size: 12px; color: var(--ink-2); white-space: nowrap; background: var(--soft); position: sticky; top: 0; }
+.adm-t .r { text-align: right; }
+.adm-t code { font-size: 12px; word-break: break-all; }
+.adm-bar { display: block; width: 100%; min-width: 60px; height: 6px; border-radius: 3px; background: var(--soft-2); }
+.adm-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.adm-warn { color: var(--accent-ink); font-weight: 700; }
+.adm-hm { background: color-mix(in srgb, var(--accent) calc(var(--p) * 55%), transparent); }
+.adm-sort { font: inherit; font-weight: 600; font-size: 12px; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.adm-sort.on { color: var(--ink); }
+.adm-form { display: flex; flex-direction: column; gap: 10px; max-width: 560px; }
+.adm-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.adm-form textarea, .adm-form input, .adm-form select { width: 100%; box-sizing: border-box; }
+.adm-form select { width: auto; align-self: flex-start; }
+.adm-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.adm-rp { margin: 0 0 10px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.adm-rp.done { opacity: .62; }
+.adm-rp header { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+.adm-rp header .r { margin-left: auto; }
+.adm-rp p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.adm-rp footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; }
+.adm-act { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 600px) {
+  .adm-body { padding: 10px 12px 60px; }
+  .adm-t th, .adm-t td { padding: 5px 7px; }
+  .adm-kpi b { font-size: 19px; }
+}
+</style>
 
 <section id="hero" aria-label="소개">
   <svg class="hero-waves" viewBox="0 0 1440 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 170 C 220 90, 420 250, 720 170 S 1200 70, 1440 150"/><path d="M0 230 C 260 150, 480 300, 760 225 S 1180 140, 1440 215"/></svg>
@@ -892,7 +1597,8 @@ body { margin: 0; padding-top: 0; }
     </section>
   </main>
   <p class="credit" id="frefs"></p>
-  <p class="appver" id="appver">v.1.0</p>
+  <p class="rptfoot" id="rptfoot" hidden><button type="button" data-rptfoot="1"></button></p>
+  <p class="appver" id="appver">v.1.1</p>
 </div>
 <div class="cmpbar" id="cmpbar" role="status" hidden></div>
 <div class="cmpov" id="cmpov" role="dialog" aria-modal="true" aria-labelledby="cmph" hidden></div>
@@ -1602,7 +2308,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
         });
       });
       VEC[name] = cells; loadEnd(); scheduleDraw();
-    }).catch(function () { VLOAD[name] = 2; loadEnd(); });
+    }).catch(function () { VLOAD[name] = 2; TME('load', 'vec:' + name); loadEnd(); });
   }
   var HOODK = 200;
   function vecNeeded() {
@@ -1714,7 +2420,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     fetch('vec/ua.json').then(function (r) { return r.json(); }).then(function (d) {
       UAREG = {}; Object.keys(d.u).forEach(function (k) { UAREG[k] = decodePaths(d.u[k]); });
       loadEnd(); scheduleDraw();
-    }).catch(function () { UALOAD = 2; loadEnd(); });
+    }).catch(function () { UALOAD = 2; TME('load', 'ua.json'); loadEnd(); });
   }
   function admLoad(cc) {
     if (ADM[cc]) return; ADM[cc] = { state: 1 }; loadBegin();
@@ -1722,7 +2428,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
       var grp = {}; Object.keys(d.m).forEach(function (k) { (grp[d.m[k]] = grp[d.m[k]] || []).push(parseInt(k, 10)); });
       ADM[cc] = { state: 2, m: d.m, grp: grp, p: d.p.map(function (q) { return { raw: q[1], name: q[0], paths: null, bb: null }; }) };
       loadEnd(); scheduleDraw(); updateDist();
-    }).catch(function () { ADM[cc] = { state: 3 }; loadEnd(); });
+    }).catch(function () { ADM[cc] = { state: 3 }; TME('load', 'adm:' + cc); loadEnd(); });
   }
   function admOf(c) {
     var a = ADM[c.cc]; if (!a || a.state !== 2) return null;
@@ -2146,7 +2852,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     admLoad(c.cc);
     detail.innerHTML = '<div class="who">' + flagImg(c.cc) + '<div><h2>' + esc(plainName(c)) + star(c) + (nat ? '<span class="nat" lang="' + (CCLANG[c.cc] || '') + '">' + esc(nat) + '</span>' : '') + '</h2><p>' + esc(sub) + '</p></div>' + cmpBtnHtml(c) + '</div>' +
       '<div id="distnote">' + distNote(c) + '</div><p class="intro">' + introOf(c) + '</p>' + tmiBlock(key) +
-      '<div class="stats">' + stats + '</div>' + moreStats + uaBlock(c) + landmarkBlock(key);
+      '<div class="stats">' + stats + '</div>' + moreStats + uaBlock(c) + landmarkBlock(key) + (window.WCITM ? window.WCITM.rowHtml() : '');
   }
   var tmiCur = {};
   function tmiBlock(key) {
@@ -2337,11 +3043,19 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     el.innerHTML = distNote(cities[selId]);
   }
 
+  // ---- usage statistics (Firebase; inert without fb-config.js)
+  var TMlast = '', TMlastT = 0;
+  function TM(kind, key) { if (window.WCITM) window.WCITM.track(kind, key); }
+  function TME(type, msg) { if (window.WCITM && window.WCITM.err) window.WCITM.err(type, msg); }
+  function TMcity(c) { var k = cityKey(c), n = Date.now(); if (k === TMlast && n - TMlastT < 4000) return; TMlast = k; TMlastT = n; TM('city', k); }
+  function pairKey(a, b) { var x = cityKey(cities[a]), y = cityKey(cities[b]); return x < y ? x + '~~' + y : y + '~~' + x; }
+  function rptCtx() { var c = selId != null ? cities[selId] : null; return c ? { key: cityKey(c), label: plainName(c), cc: c.cc, tab: groupOf(metric), metric: metric } : null; }
   function select(id, opt) {
     opt = opt || {};
     if (cmpA != null) { if (id === cmpA) return; var a0 = cmpA; cmpStop(); cmpOpen(a0, id); return; }
     selId = id; showHl = true;
     var c = cities[id];
+    if (opt.fromList || opt.fromMap || opt.fromLink) TMcity(c);
     var old = tbody.querySelectorAll('tr.sel');
     for (var i = 0; i < old.length; i++) old[i].classList.remove('sel');
     var idx = shown.indexOf(c);
@@ -2369,6 +3083,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     }
     var cb = e.target.closest('button[data-cmp]');
     if (cb) { var ci = parseInt(cb.getAttribute('data-cmp'), 10); if (cmpA === ci) cmpStop(); else cmpStart(ci); return; }
+    if (e.target.closest('button[data-rpt]')) { if (window.WCITM) window.WCITM.openReport(rptCtx()); return; }
     var lmb = e.target.closest('button[data-lm]');
     if (lmb) { lmOpen(lmb); return; }
     var fb = e.target.closest('button[data-flt]');
@@ -2594,11 +3309,19 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     try { localStorage.setItem('wci-base', base); } catch (e6) { /* ignore */ }
     loadBase(base); renderBase(); scheduleDraw();
   });
-  var timer = null;
+  var timer = null, qlog = null, qlast = '';
   $('q').addEventListener('input', function (e) {
     var v = e.target.value;
     clearTimeout(timer);
     timer = setTimeout(function () { query = v; render(); }, 140);
+    clearTimeout(qlog);
+    qlog = setTimeout(function () {
+      var n = v.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (n.length < 2 || n === qlast) return;
+      qlast = n; var pq = plain(v), any = false;
+      for (var qi = 0; qi < cities.length; qi++) if (!cities[qi].hide && matches(cities[qi], pq)) { any = true; break; }
+      TM(any ? 'search' : 'search0', n);
+    }, 1600);
   });
   $('fltchip').addEventListener('click', function () { clearCountries(); });
   $('topn').addEventListener('change', function (e) { topn = parseInt(e.target.value, 10) || 0; render(); });
@@ -2846,6 +3569,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
   }
   function cmpOpen(ia, ib) {
     cmpPair = [ia, ib]; cmpLastFocus = document.activeElement;
+    TM('pair', pairKey(ia, ib));
     cmpRender();
     cmpOv.hidden = false; document.documentElement.classList.add('cmpopen');
     var x = cmpOv.querySelector('.cmpx'); if (x) x.focus();
@@ -2920,7 +3644,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     }
     setTimeout(function () { ric(next); }, 2500);
   })();
-  window.__wci = { cmpRandom: cmpRandom, zoomTo: function (lon, lat, k) { var xy = projection([lon, lat]); svg.call(zoom.transform, d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-xy[0], -xy[1])); }, VEC: VEC, VLOAD: VLOAD, select: select, pick: pick, memberHit: memberHit, get T() { return T; }, cities: cities, uas: uas, radiusOf: function (c) { return radiusPx(c); }, scores: function (c) { var o = scoresOf(c); return { overall: o.overall, axes: o.map(function (x) { return { k: x.k, v: x.v, parts: x.parts.map(function (p) { return [p.k, p.s]; }) }; }) }; }, get shownN() { return shown.length; }, get metric() { return metric; } };
+  window.__wci = { rptCtx: rptCtx, adm: { cities: cities, scoresOf: scoresOf, AXES: AXES, KEYS: KEYS, GROUPS: GROUPS, cityKey: cityKey, plainName: plainName, country: country, L: L, CS: CS, select: select, lowcov: function () { return typeof LOWCOV !== 'undefined' ? LOWCOV : {}; } }, cmpRandom: cmpRandom, zoomTo: function (lon, lat, k) { var xy = projection([lon, lat]); svg.call(zoom.transform, d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-xy[0], -xy[1])); }, VEC: VEC, VLOAD: VLOAD, select: select, pick: pick, memberHit: memberHit, get T() { return T; }, cities: cities, uas: uas, radiusOf: function (c) { return radiusPx(c); }, scores: function (c) { var o = scoresOf(c); return { overall: o.overall, axes: o.map(function (x) { return { k: x.k, v: x.v, parts: x.parts.map(function (p) { return [p.k, p.s]; }) }; }) }; }, get shownN() { return shown.length; }, get metric() { return metric; } };
 })();
 
 </script>
@@ -3167,6 +3891,9 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
       ] }
   };
 
+  var gseen = {};
+  function gT(k) { if (window.WCITM) window.WCITM.track('guide', k); }
+  function gOnce(k) { if (gseen[k]) return; gseen[k] = 1; gT(k); }
   var box, ov, stage, cam, hl, cur, cur0, cur1, cap, dots, cur_i = 0, cur_k = 0, auto = true, lastFocus = null, built = false, T = null, timers = [], V = '', pos = null, tapT = 0;
 
   function clearT() { timers.forEach(clearTimeout); timers = []; clearTimeout(tapT); }
@@ -3195,7 +3922,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     cap = document.getElementById('gd-cap'); dots = document.getElementById('gd-dots'); built = true;
     ov.addEventListener('click', function (e) { if (e.target === ov || e.target.closest('#gd-x')) close(); });
     document.getElementById('gd-prev').addEventListener('click', function () { manual(); go(cur_i - 1); });
-    document.getElementById('gd-next').addEventListener('click', function () { manual(); go(cur_i >= STEPS.length - 1 ? 0 : cur_i + 1); });
+    document.getElementById('gd-next').addEventListener('click', function () { manual(); if (cur_i >= STEPS.length - 1) gOnce('done'); go(cur_i >= STEPS.length - 1 ? 0 : cur_i + 1); });
     document.getElementById('gd-pp').addEventListener('click', function () { if (auto) manual(); else { auto = true; box.classList.remove('manual', 'paused'); refreshPP(); play(cur_i); } });
     document.getElementById('gd-prog').addEventListener('click', function (e) { var b = e.target.closest('button[data-i]'); if (b) { manual(); go(parseInt(b.getAttribute('data-i'), 10)); } });
     dots.addEventListener('click', function (e) { var b = e.target.closest('button[data-k]'); if (b) { manual(); clearT(); showFrame(cur_i, parseInt(b.getAttribute('data-k'), 10), true); } });
@@ -3240,6 +3967,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     i = Math.max(0, Math.min(STEPS.length - 1, i)); cur_i = i; cur_k = 0;
     var bs = document.querySelectorAll('#gd-prog button');
     for (var j = 0; j < bs.length; j++) { bs[j].className = j < i ? 'done' : (j === i ? 'now' : ''); bs[j].setAttribute('aria-current', j === i ? 'step' : 'false'); }
+    gOnce('s' + (i + 1)); if (reduced && i === STEPS.length - 1) gOnce('done');
     var s = T.steps[i];
     document.getElementById('gd-h').textContent = s.h; document.getElementById('gd-p').textContent = s.p; document.getElementById('gd-tip').textContent = s.tip || '';
     var nx = document.getElementById('gd-next'); nx.textContent = i >= STEPS.length - 1 ? T.again : T.next;
@@ -3257,6 +3985,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
       timers.push(setTimeout(function () { showFrame(i, k); }, t));
       t += f.ms;
     });
+    if (i === STEPS.length - 1) timers.push(setTimeout(function () { gOnce('done'); }, t));
     if (auto) timers.push(setTimeout(function () { go(i + 1 < STEPS.length ? i + 1 : 0); }, t + 700));
   }
 
@@ -3318,12 +4047,13 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
 
   function open() {
     if (!built) build();
+    gseen = {}; gT('open');
     lastFocus = document.activeElement; cur_i = 0; auto = !reduced; box.classList.remove('paused'); box.classList.toggle('manual', !auto);
     ov.hidden = false; root.classList.add('gdopen');
     paint();
     document.getElementById('gd-next').focus();
   }
-  function close() { clearT(); ov.hidden = true; root.classList.remove('gdopen'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function close() { gT('x' + (cur_i + 1)); clearT(); ov.hidden = true; root.classList.remove('gdopen'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
   window.__openGuide = open;
   function repaint() { if (built && !ov.hidden) { clearT(); paint(); } }
   new MutationObserver(repaint).observe(root, { attributes: true, attributeFilter: ['lang', 'data-theme'] });
