@@ -668,7 +668,7 @@ th.v button[data-k] { cursor: pointer; }
 /* Usage statistics, notice banner and error reports on Firebase (Firestore REST).
    Needs fb-config.js (copy fb-config.example.js). Without it everything here stays switched off. */
 (function () {
-  var VER = 'v.1.3.12';
+  var VER = 'v.1.6';
   var cfg = window.WCI_FB || null;
   var ok = !!(cfg && cfg.apiKey && cfg.projectId && !/^YOUR/i.test(cfg.apiKey) && !/^YOUR/i.test(cfg.projectId));
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* ignore */ } return null; }
@@ -773,13 +773,13 @@ th.v button[data-k] { cursor: pointer; }
 
   /* ---------- error report dialog ---------- */
   var RT = {
-    ko: { btn: '오류 신고', foot: '오류 신고·의견 보내기', title: '오류 신고', target: '대상 도시', cat: '어떤 문제인가요?',
-      cats: { value: '수치가 틀려요', bounds: '위치·도시권 범위가 틀려요', name: '도시 이름·소속 국가가 틀려요', missing: '자료가 빠져 있어요', bug: '화면·기능에 문제가 있어요', other: '기타' },
-      msg: '내용', ph: '무엇이 어떻게 틀렸나요? 근거자료가 있으면 좋습니다.', cancel: '취소', send: '보내기',
-      sending: '보내는 중…', done: '접수했습니다. 알려 주셔서 감사합니다.', fail: '전송하지 못했어요. 잠시 뒤 다시 시도해 주세요.', short: '내용을 5자 이상 적어 주세요.', limit: '잠시 뒤에 다시 보내 주세요.', close: '닫기' },
-    en: { btn: 'Report a problem', foot: 'Report a problem · feedback', title: 'Report a problem', target: 'City', cat: 'What kind of problem?',
-      cats: { value: 'A number is wrong', bounds: 'Location or urban-area outline is wrong', name: 'City name or country is wrong', missing: 'Data is missing', bug: 'Something is broken on the page', other: 'Other' },
-      msg: 'Details', ph: 'What is wrong, and how? A source would help.', cancel: 'Cancel', send: 'Send',
+    ko: { btn: '오류 신고·제안', foot: '오류 신고·의견 보내기', title: '오류 신고·제안', target: '대상 도시', cat: '문의 유형',
+      cats: { value: '수치 오류', bounds: '위치·도시권 범위 오류', name: '도시 이름·소속 국가 오류', missing: '자료 누락', bug: '화면·기능 문제', suggest: '제안하기 · 내용 추가 요청하기', other: '기타' },
+      msg: '내용', ph: '무엇이 어떻게 잘못되었는지 적어 주십시오. 근거 자료가 있으면 도움이 됩니다.', phS: '추가하거나 변경했으면 하는 내용을 적어 주십시오.', cancel: '취소', send: '보내기',
+      sending: '보내는 중…', done: '접수되었습니다. 알려 주셔서 감사합니다.', fail: '전송하지 못했습니다. 잠시 뒤 다시 시도해 주십시오.', short: '내용을 5자 이상 입력해 주십시오.', limit: '잠시 뒤에 다시 보내 주십시오.', close: '닫기' },
+    en: { btn: 'Report a problem or suggest', foot: 'Report a problem · feedback', title: 'Report a problem or suggest', target: 'City', cat: 'What kind of problem?',
+      cats: { value: 'A number is wrong', bounds: 'Location or urban-area outline is wrong', name: 'City name or country is wrong', missing: 'Data is missing', bug: 'Something is broken on the page', suggest: 'Suggestion · Request for additional content', other: 'Other' },
+      msg: 'Details', ph: 'What is wrong, and how? A source would help.', phS: 'Tell us what you would like added or changed.', cancel: 'Cancel', send: 'Send',
       sending: 'Sending…', done: 'Received. Thank you for letting us know.', fail: 'Could not send. Please try again in a moment.', short: 'Please write at least 5 characters.', limit: 'Please try again in a moment.', close: 'Close' }
   };
   function RTx() { return RT[lang()]; }
@@ -801,6 +801,7 @@ th.v button[data-k] { cursor: pointer; }
     Object.keys(t.cats).forEach(function (k) { var o = el('option', null, t.cats[k]); o.value = k; sel.appendChild(o); });
     l1.appendChild(sel); box.appendChild(l1);
     var l2 = el('label', 'rpt-l', t.msg); var ta = el('textarea'); ta.maxLength = 500; ta.rows = 5; ta.placeholder = t.ph; l2.appendChild(ta); box.appendChild(l2);
+    sel.addEventListener('change', function () { ta.placeholder = sel.value === 'suggest' ? t.phS : t.ph; });
     var hp = el('input', 'rpt-hp'); hp.type = 'text'; hp.name = 'website'; hp.tabIndex = -1; hp.setAttribute('autocomplete', 'off'); hp.setAttribute('aria-hidden', 'true'); box.appendChild(hp);
     var st = el('p', 'rpt-st'); st.setAttribute('role', 'status'); box.appendChild(st);
     var row = el('div', 'rpt-row'); var bc = el('button', 'rpt-b', t.cancel); bc.type = 'button'; var bs = el('button', 'rpt-b rpt-p', t.send); bs.type = 'submit'; row.appendChild(bc); row.appendChild(bs); box.appendChild(row);
@@ -858,9 +859,220 @@ th.v button[data-k] { cursor: pointer; }
 
   window.WCITM = {
     on: ok, ver: VER, cfg: ok ? cfg : null, track: track, err: function (ty, m) { errTrack(ty, m, '', 0); }, openReport: openReport, flush: flush,
-    rowHtml: function () { if (!ok) return ''; var t = RTx(); return '<p class="rptrow"><button type="button" data-rpt="1">' + t.btn + '</button></p>'; },
+    rowHtml: function () { if (!ok) return ''; var t = RTx(); return (window.WCIRV ? window.WCIRV.html() : '') + '<p class="rptrow"><button type="button" class="rpt-ic" data-rpt="1" aria-label="' + t.btn + '" title="' + t.btn + '"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg></button></p>'; },
     optOut: function (v) { ls('wci-nt', v ? '1' : '0'); }
   };
+})();
+</script>
+
+<script id="wci-fbx">
+/* Shared Firebase client for the quiz leaderboard, city reviews and the account section of the settings panel.
+   SDK is loaded lazily; sign-in is Google (popup). Each account has a profile document users/{uid} holding the nickname. */
+(function () {
+  var CFG = window.WCI_FB || null;
+  var ON = !!(CFG && CFG.apiKey && CFG.projectId && CFG.authDomain && !/^YOUR/i.test(CFG.apiKey) && !/^YOUR/i.test(CFG.projectId));
+  var SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+  var FB = null, P = null, user = null, base = '', cbs = [], ready = false;
+  var RESERVED = /관리자|admin/i;
+  function lang() { return (document.documentElement.lang || '').slice(0, 2) === 'en' ? 'en' : 'ko'; }
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* ignore */ } return null; }
+  function clean(v) { return String(v || '').replace(/#/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
+  function isAdmin() { return !!(user && user.email && CFG && CFG.adminEmail && user.emailVerified !== false && user.email.toLowerCase() === String(CFG.adminEmail).toLowerCase()); }
+  // five-digit tag derived from the account id (the same account always gets the same number)
+  function tag(uid) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57, c;
+    for (var i = 0; i < uid.length; i++) { c = uid.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    var n = (4294967296 * (2097151 & h2) + (h1 >>> 0)) % 100000;
+    return String(n).padStart(5, '0');
+  }
+  function fullName() {
+    if (!user) return '';
+    if (isAdmin()) return '관리자';
+    return (base || (lang() === 'en' ? 'Player' : '플레이어')) + '#' + tag(user.uid);
+  }
+  function fire() { ready = true; cbs.slice().forEach(function (f) { try { f(user); } catch (e) { /* ignore */ } }); }
+  function profileRef() { return FB.S.doc(FB.db, 'users', user.uid); }
+  function writeProfile() {
+    if (!FB || !user) return Promise.resolve();
+    return FB.S.setDoc(profileRef(), { uid: user.uid, nick: isAdmin() ? '관리자' : base, name: fullName(), ts: FB.S.serverTimestamp() });
+  }
+  function loadProfile() {
+    var u = user;
+    return FB.S.getDoc(profileRef()).then(function (d) {
+      if (user !== u) return;
+      if (d.exists()) { base = clean(d.data().nick); if (RESERVED.test(base) && !isAdmin()) base = ''; return; }
+      var legacy = clean(ls('wci-nick') || ls('wci-qz-nick'));   // nickname chosen before accounts had profiles
+      base = RESERVED.test(legacy) && !isAdmin() ? '' : legacy;
+      return writeProfile();
+    });
+  }
+  function init() {
+    if (!ON) return Promise.reject(new Error('off'));
+    if (P) return P;
+    var timeout = new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 15000); });
+    var load = Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore.js')]).then(function (m) {
+      var A = m[0], Au = m[1], S = m[2];
+      var app = A.getApps().length ? A.getApp() : A.initializeApp({ apiKey: CFG.apiKey, authDomain: CFG.authDomain, projectId: CFG.projectId, appId: CFG.appId });
+      FB = { Au: Au, S: S, auth: Au.getAuth(app), db: S.getFirestore(app) };
+      Au.onAuthStateChanged(FB.auth, function (u) {
+        user = u || null; base = '';
+        if (!user) { fire(); return; }
+        loadProfile().catch(function () { /* profile unavailable (rules not published yet, offline): carry on with the default name */ }).then(fire);
+      });
+      return FB;
+    });
+    P = Promise.race([load, timeout]).catch(function (e) { P = null; throw e; });
+    return P;
+  }
+  window.WCIFB = {
+    on: ON,
+    init: init,
+    fb: function () { return FB; },
+    user: function () { return user; },
+    ready: function () { return ready; },
+    onAuth: function (f) { cbs.push(f); if (ready) { try { f(user); } catch (e) { /* ignore */ } } },
+    isAdmin: isAdmin,
+    login: function () { return init().then(function () { return FB.Au.signInWithPopup(FB.auth, new FB.Au.GoogleAuthProvider()); }); },
+    logout: function () { return init().then(function () { return FB.Au.signOut(FB.auth); }); },
+    // name shown on the leaderboard and under reviews: "nickname#12345"; the admin account shows only "관리자"
+    name: fullName,
+    nickBase: function () { return isAdmin() ? '관리자' : base; },
+    tag: function () { return user ? tag(user.uid) : ''; },
+    setNick: function (v) {
+      var n = clean(v);
+      if (!user || !FB) return Promise.reject({ code: 'nouser' });
+      if (isAdmin()) return Promise.reject({ code: 'admin' });
+      if (!n) return Promise.reject({ code: 'empty' });
+      if (RESERVED.test(n)) return Promise.reject({ code: 'reserved' });
+      var old = base; base = n;
+      return writeProfile().then(function () { fire(); }, function (e) { base = old; throw e; });
+    },
+    loginError: function (e, tx) {
+      var code = (e && e.code) || '';
+      return code === 'auth/unauthorized-domain' ? tx.domain : (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') ? tx.popup : (tx.fail + ' (' + (code || (e && e.message) || 'error') + ')');
+    }
+  };
+})();
+</script>
+
+<script id="wci-reviews">
+/* City reviews in the detail panel. Google sign-in required to post; a review cannot be edited, only deleted (by its author or the admin). */
+(function () {
+  var F = window.WCIFB;
+  if (!F || !F.on) { window.WCIRV = { html: function () { return ''; }, mount: function () {} }; return; }
+  var TX = {
+    ko: { h: '리뷰', open: '리뷰 보기', avg: function (a, n, more) { return '평균 ' + a + ' · 리뷰 ' + n + (more ? '개 이상' : '개'); }, none: '아직 리뷰가 없습니다. 첫 번째 리뷰를 남겨 주십시오.',
+      login: '구글로 로그인하고 리뷰 쓰기', loginNote: '리뷰를 작성하려면 구글 로그인이 필요합니다.', as: function (n) { return '작성자 표시: ' + n; },
+      rate: '별점', ph: '이 도시에 대한 경험이나 의견을 남겨 주십시오 (선택, 300자 이내)', post: '등록', posting: '등록하는 중…',
+      note: '등록한 리뷰는 수정할 수 없으며 삭제만 가능합니다. 개인정보, 욕설, 광고는 게시하지 말아 주십시오. 작성자 이름은 설정에서 정한 닉네임으로 표시되며, 변경은 설정(톱니바퀴 아이콘)에서 할 수 있습니다.', mine: '이미 이 도시에 리뷰를 등록하셨습니다. 수정은 불가능하며, 삭제 후 다시 작성할 수 있습니다.',
+      del: '삭제', delSure: '정말 삭제', needRate: '별점을 선택해 주십시오.', fail: '처리하지 못했습니다. 로그인 상태와 인터넷 연결을 확인해 주십시오.', loadFail: '리뷰를 불러오지 못했습니다.', loading: '불러오는 중…',
+      popup: '로그인 창이 닫혔습니다.', domain: '이 주소가 Firebase에 승인되지 않았습니다.', lfail: '로그인하지 못했습니다.', stars: function (n) { return '별 ' + n + '개'; } },
+    en: { h: 'Reviews', open: 'Show reviews', avg: function (a, n, more) { return 'Average ' + a + ' · ' + n + (more ? '+' : '') + (n === 1 && !more ? ' review' : ' reviews'); }, none: 'No reviews yet. Be the first to write one.',
+      login: 'Sign in with Google to write a review', loginNote: 'Sign in with Google to write a review.', as: function (n) { return 'Shown as: ' + n; },
+      rate: 'Rating', ph: 'Share your experience or thoughts about this city (optional, up to 300 characters)', post: 'Post', posting: 'Posting…',
+      note: 'A posted review cannot be edited, only deleted. Please do not post personal information, abuse or ads. Your reviews show the nickname set in Settings (gear icon), where you can change it.', mine: 'You already reviewed this city. Reviews cannot be edited; delete it to write a new one.',
+      del: 'Delete', delSure: 'Delete for sure', needRate: 'Please choose a star rating.', fail: 'That did not work. Check your sign-in and connection.', loadFail: 'Could not load the reviews.', loading: 'Loading…',
+      popup: 'The sign-in window was closed.', domain: 'This address is not authorised in Firebase.', lfail: 'Could not sign in.', stars: function (n) { return n + (n === 1 ? ' star' : ' stars'); } }
+  };
+  function lang() { return (document.documentElement.lang || '').slice(0, 2) === 'en' ? 'en' : 'ko'; }
+  function T() { return TX[lang()]; }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  var wantOpen = false, CACHE = {}, CUR = null, LIM = 50;
+  function ck(key) { return String(key).replace(/\//g, '~').slice(0, 140); }
+  function stars(n) { var s = ''; for (var i = 1; i <= 5; i++) s += i <= n ? '★' : '☆'; return s; }
+
+  function html() {
+    var t = T();
+    return '<details class="rvw" id="rvw"><summary>' + t.h + '</summary><div class="rvw-b"></div></details>';
+  }
+  function mount(root, ctx) {
+    var d = root && root.querySelector && root.querySelector('details.rvw'); if (!d || !ctx || !ctx.key) return;
+    var box = d.querySelector('.rvw-b'); CUR = { d: d, box: box, ctx: ctx };
+    d.addEventListener('toggle', function () { if (d._auto) { d._auto = false; return; } wantOpen = d.open; if (d.open) load(CUR); });
+    if (wantOpen) { d._auto = true; d.open = true; }
+  }
+  function load(cur, force) {
+    var c = CACHE[ck(cur.ctx.key)];
+    if (c && !force && Date.now() - c.at < 60000) { draw(cur, c); return; }
+    cur.box.textContent = ''; cur.box.appendChild(el('p', 'rvw-note', T().loading));
+    F.init().then(function (FB) {
+      var col = FB.S.collection(FB.db, 'cityrev', ck(cur.ctx.key), 'items');
+      return FB.S.getDocs(FB.S.query(col, FB.S.orderBy('ts', 'desc'), FB.S.limit(LIM)));
+    }).then(function (snap) {
+      var rows = snap.docs.map(function (d) { var x = d.data(); var dt = x.ts && x.ts.toDate ? x.ts.toDate() : null; return { uid: d.id, name: String(x.name || '').slice(0, 16), rating: x.rating | 0, text: String(x.text || '').slice(0, 300), at: dt ? dt.getTime() : 0 }; });
+      CACHE[ck(cur.ctx.key)] = { rows: rows, at: Date.now() };
+      if (CUR === cur || cur.d.isConnected) draw(cur, CACHE[ck(cur.ctx.key)]);
+    }).catch(function () { if (!cur.box.isConnected) return; cur.box.textContent = ''; cur.box.appendChild(el('p', 'rvw-note rvw-err', T().loadFail)); });
+  }
+  function fmt(ms) { if (!ms) return ''; var d = new Date(ms); return d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0'); }
+  function draw(cur, data) {
+    var t = T(), box = cur.box, u = F.user(), rows = data.rows; box.textContent = '';
+    var sum = 0; rows.forEach(function (r) { sum += r.rating; });
+    var head = el('div', 'rvw-head');
+    if (rows.length) { head.appendChild(el('span', 'rvw-st', stars(Math.round(sum / rows.length)))); head.appendChild(el('span', 'rvw-avg', t.avg((sum / rows.length).toFixed(1), rows.length, rows.length >= LIM))); }
+    else head.appendChild(el('span', 'rvw-avg', t.none));
+    box.appendChild(head);
+    var mine = u && rows.some(function (r) { return r.uid === u.uid; });
+    var msg = el('p', 'rvw-note'); msg.setAttribute('role', 'status');
+    if (!u) {
+      var lr = el('div', 'rvw-row'); lr.appendChild(el('span', 'rvw-note', t.loginNote));
+      var lb = el('button', 'rvw-btn', t.login); lb.type = 'button';
+      lb.addEventListener('click', function () { F.login().catch(function (e) { msg.className = 'rvw-note rvw-err'; msg.textContent = F.loginError(e, { domain: t.domain, popup: t.popup, fail: t.lfail }); }); });
+      lr.appendChild(lb); box.appendChild(lr);
+    } else if (mine) {
+      box.appendChild(el('p', 'rvw-note', t.mine));
+    } else {
+      var form = el('form', 'rvw-form'); form.noValidate = true;
+      var rate = 0, rbar = el('div', 'rvw-rate'); rbar.setAttribute('role', 'radiogroup'); rbar.setAttribute('aria-label', t.rate);
+      var rb = [];
+      for (var i = 1; i <= 5; i++) (function (n) {
+        var b = el('button', 'rvw-star', '☆'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false'); b.setAttribute('aria-label', t.stars(n));
+        b.addEventListener('click', function () { rate = n; rb.forEach(function (x, k) { x.textContent = k < n ? '★' : '☆'; x.setAttribute('aria-checked', k === n - 1 ? 'true' : 'false'); }); });
+        rb.push(b); rbar.appendChild(b);
+      })(i);
+      form.appendChild(rbar);
+      var ta = el('textarea', 'rvw-ta'); ta.maxLength = 300; ta.rows = 3; ta.placeholder = t.ph; ta.setAttribute('aria-label', t.h); form.appendChild(ta);
+      var r2 = el('div', 'rvw-row'), pb = el('button', 'rvw-btn rvw-p', t.post); pb.type = 'submit'; r2.appendChild(el('span', 'rvw-note rvw-as', t.as(F.name()))); r2.appendChild(pb); form.appendChild(r2);
+      form.appendChild(el('p', 'rvw-note', t.note)); form.appendChild(msg);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!rate) { msg.className = 'rvw-note rvw-err'; msg.textContent = t.needRate; return; }
+        var name = (F.name() || 'player').slice(0, 20), text = ta.value.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 300);
+        pb.disabled = true; msg.className = 'rvw-note'; msg.textContent = t.posting;
+        var FB = F.fb(), ref = FB.S.doc(FB.db, 'cityrev', ck(cur.ctx.key), 'items', u.uid);
+        FB.S.setDoc(ref, { uid: u.uid, name: name, rating: rate, text: text, ts: FB.S.serverTimestamp() }).then(function () { delete CACHE[ck(cur.ctx.key)]; load(cur, true); })
+          .catch(function () { pb.disabled = false; msg.className = 'rvw-note rvw-err'; msg.textContent = t.fail; });
+      });
+      box.appendChild(form);
+    }
+    if (!(u && !mine)) box.appendChild(msg);
+    if (rows.length) {
+      var ul = el('ul', 'rvw-list');
+      rows.forEach(function (r) {
+        var li = el('li', 'rvw-item'), top = el('div', 'rvw-top');
+        var s = el('span', 'rvw-st', stars(r.rating)); s.setAttribute('role', 'img'); s.setAttribute('aria-label', t.stars(r.rating)); top.appendChild(s);
+        top.appendChild(el('b', 'rvw-name', r.name || '—')); top.appendChild(el('span', 'rvw-date', fmt(r.at)));
+        if (u && (r.uid === u.uid || F.isAdmin())) {
+          var db = el('button', 'rvw-del', t.del); db.type = 'button';
+          db.addEventListener('click', function () {
+            if (!db.getAttribute('data-arm')) { db.setAttribute('data-arm', '1'); db.textContent = t.delSure; setTimeout(function () { if (db.isConnected) { db.removeAttribute('data-arm'); db.textContent = t.del; } }, 4000); return; }
+            db.disabled = true;
+            var FB = F.fb();
+            FB.S.deleteDoc(FB.S.doc(FB.db, 'cityrev', ck(cur.ctx.key), 'items', r.uid)).then(function () { delete CACHE[ck(cur.ctx.key)]; load(cur, true); })
+              .catch(function () { db.disabled = false; msg.className = 'rvw-note rvw-err'; msg.textContent = t.fail; });
+          });
+          top.appendChild(db);
+        }
+        li.appendChild(top); if (r.text) li.appendChild(el('p', 'rvw-text', r.text)); ul.appendChild(li);
+      });
+      box.appendChild(ul);
+    }
+  }
+  F.onAuth(function () { if (CUR && CUR.d.isConnected && CUR.d.open) { var c = CACHE[ck(CUR.ctx.key)]; if (c) draw(CUR, c); else load(CUR); } });
+  new MutationObserver(function () { if (CUR && CUR.d.isConnected) { var s = CUR.d.querySelector('summary'); if (s) s.textContent = T().h; var c = CACHE[ck(CUR.ctx.key)]; if (CUR.d.open && c) draw(CUR, c); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  window.WCIRV = { html: html, mount: function (root, ctx) { mount(root, ctx); if (CUR && CUR.d.open && root.contains(CUR.d)) load(CUR); } };
 })();
 </script>
 
@@ -897,7 +1109,7 @@ th.v button[data-k] { cursor: pointer; }
       init: function () {
         return Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore.js')]).then(function (m) {
           A_ = m[0]; Au = m[1]; S = m[2];
-          app = A_.initializeApp({ apiKey: CFG.apiKey, authDomain: CFG.authDomain, projectId: CFG.projectId, appId: CFG.appId });
+          app = A_.getApps().length ? A_.getApp() : A_.initializeApp({ apiKey: CFG.apiKey, authDomain: CFG.authDomain, projectId: CFG.projectId, appId: CFG.appId });
           auth = Au.getAuth(app); db = S.getFirestore(app);
         });
       },
@@ -918,13 +1130,18 @@ th.v button[data-k] { cursor: pointer; }
           return snap.docs.map(function (d) { var x = d.data(); x.id = d.id; x.ts = x.ts && x.ts.toDate ? x.ts.toDate() : null; return x; });
         });
       },
+      users: function () {
+        return S.getDocs(S.query(S.collection(db, 'users'), S.orderBy('ts', 'desc'), S.limit(1000))).then(function (snap) {
+          return snap.docs.map(function (d) { var x = d.data(); return { uid: d.id, name: String(x.name || ''), nick: String(x.nick || ''), ts: x.ts && x.ts.toDate ? x.ts.toDate() : null }; });
+        });
+      },
       setReportStatus: function (id, st) { return S.updateDoc(S.doc(db, 'reports', id), { st: st }); },
       delReport: function (id) { return S.deleteDoc(S.doc(db, 'reports', id)); }
     };
   }
 
   /* ---------- shell ---------- */
-  var TABS = [['overview', '개요'], ['cities', '조회 도시'], ['scores', '도시점수 순위'], ['search', '검색어'], ['pairs', '비교 도시'], ['refs', '유입 경로'], ['guide', '가이드 이탈'], ['errors', '에러'], ['health', '데이터 현황판'], ['notice', '공지 배너'], ['reports', '오류 제보함']];
+  var TABS = [['overview', '개요'], ['cities', '조회 도시'], ['scores', '도시점수 순위'], ['search', '검색어'], ['pairs', '비교 도시'], ['refs', '유입 경로'], ['guide', '가이드 이탈'], ['errors', '에러'], ['health', '데이터 현황판'], ['notice', '공지 배너'], ['reports', '오류 제보함'], ['users', '사용자 닉네임']];
   var STATS = { overview: 1, cities: 1, search: 1, pairs: 1, refs: 1, guide: 1, errors: 1 };
 
   function open() {
@@ -947,6 +1164,7 @@ th.v button[data-k] { cursor: pointer; }
     ov.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) close(); });
     ov.addEventListener('click', onClick);
     ov.addEventListener('change', onChange);
+    ov.addEventListener('input', function (e) { if (e.target.id === 'us-q') { userQ = e.target.value; usersTable(); } });
   }
   function body(h) { $('adm-body').innerHTML = h; }
   function start() {
@@ -1001,7 +1219,7 @@ th.v button[data-k] { cursor: pointer; }
   }
   function section() {
     var s = $('adm-sec'); if (!s) return;
-    var f = { overview: overview, cities: cities, scores: scores, search: searches, pairs: pairs, refs: refs, guide: guide, errors: errors, health: health, notice: noticeView, reports: reportsLoad }[tab];
+    var f = { overview: overview, cities: cities, scores: scores, search: searches, pairs: pairs, refs: refs, guide: guide, errors: errors, health: health, notice: noticeView, reports: reportsLoad, users: usersLoad }[tab];
     Promise.resolve().then(f).catch(function (e) { s.innerHTML = ''; showErr(e); });
   }
 
@@ -1225,7 +1443,7 @@ th.v button[data-k] { cursor: pointer; }
     FB.setNotice({ on: on, level: $('nt-lv').value, ko: ko, en: en, link: ln, id: String(Date.now()) }).then(function () { msg.textContent = on ? '저장했습니다. 사이트를 새로고침하면 보입니다.' : '배너를 껐습니다.'; noticeView(); }).catch(showErr);
   }
   var reportFilter = 'new';
-  var CATS = { value: '수치가 틀림', bounds: '위치·범위가 틀림', name: '이름·소속 국가', missing: '자료 누락', bug: '화면·기능 문제', other: '기타' };
+  var CATS = { value: '수치가 틀림', bounds: '위치·범위가 틀림', name: '이름·소속 국가', missing: '자료 누락', bug: '화면·기능 문제', suggest: '제안', other: '기타' };
   function reportsLoad() {
     return (reportsCache ? Promise.resolve(reportsCache) : FB.reports().then(function (r) { reportsCache = r; return r; })).then(function () { reportsView(); });
   }
@@ -1242,6 +1460,26 @@ th.v button[data-k] { cursor: pointer; }
     }).join('');
     put('<h2>오류 제보함 <span class="adm-sub">새 제보 ' + nNew + '건 · 전체 ' + all.length + '건</span></h2><div class="adm-filters"><label>보기 <select id="rp-f"><option value="new"' + (reportFilter === 'new' ? ' selected' : '') + '>새 제보</option><option value="done"' + (reportFilter === 'done' ? ' selected' : '') + '>처리 완료</option><option value="all"' + (reportFilter === 'all' ? ' selected' : '') + '>전체</option></select></label></div>' +
       (cards || '<p class="adm-msg">표시할 제보가 없습니다.</p>') + '<p class="adm-hint">최근 300건까지 보입니다. 삭제하면 되돌릴 수 없습니다.</p>');
+  }
+
+  var usersCache = null, userQ = '';
+  function usersLoad() {
+    return (usersCache ? Promise.resolve(usersCache) : FB.users().then(function (r) { usersCache = r; return r; })).then(function () { usersView(); });
+  }
+  function usersView() {
+    var all = usersCache || [];
+    put('<h2>사용자 닉네임 <span class="adm-sub">로그인한 사용자 ' + all.length + '명</span></h2><div class="adm-filters"><label>검색 <input type="search" id="us-q" value="' + esc(userQ) + '" placeholder="닉네임 또는 계정 ID"></label></div><div id="us-tb"></div>' +
+      '<p class="adm-hint">구글 로그인한 사용자가 설정한 닉네임입니다. 닉네임 뒤 5자리 번호는 계정마다 자동으로 붙는 고유번호이며, 관리자 계정은 ‘관리자’로만 표시됩니다. 최근 1,000명까지 보입니다.</p>');
+    usersTable();
+  }
+  function usersTable() {
+    var box = $('us-tb'); if (!box) return;
+    var q = userQ.trim().toLowerCase();
+    var list = (usersCache || []).filter(function (x) { return !q || x.name.toLowerCase().indexOf(q) >= 0 || x.uid.toLowerCase().indexOf(q) >= 0; });
+    box.innerHTML = table([['닉네임'], ['최종 변경 (KST)'], ['계정 ID']], list.map(function (x) {
+      var when = x.ts ? new Date(x.ts.getTime() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') : '';
+      return [esc(x.name || '—'), esc(when), '<span class="adm-sub">' + esc(x.uid.slice(0, 8)) + '…</span>'];
+    }));
   }
 
   window.__admOpen = open;
@@ -1299,6 +1537,7 @@ body { margin: 0; padding-top: 0; }
   .hero-reg { font-size: 11px; bottom: 12px; }
   .hero-topic { font-size: 14px; padding: 8px 12px; }
   .hero-cta { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 420px; }
+  .hero-cta .hero-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .hero-btn { padding: 13px 10px; font-size: 13.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .hero-reg, .hero-btn, .hero-topic { transition: none; } }
@@ -1382,6 +1621,106 @@ body { margin: 0; padding-top: 0; }
 }
 .appver { margin: 6px 0 0; padding-bottom: 8px; text-align: center; color: var(--ink-2); font-size: 12px; letter-spacing: .04em; }
 </style>
+<style id="qz-css">
+/* ---------- City quiz (도시권 퀴즈) ---------- */
+html.qz-open { overflow: hidden; }
+#qz { position: fixed; inset: 0; z-index: 1050; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: var(--font-body);
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
+#qz[hidden] { display: none; }
+#qz * { box-sizing: border-box; }
+#qz button { font: inherit; cursor: pointer; }
+.qz-bar { flex: none; display: flex; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid var(--line); background: var(--panel);
+  padding: 6px max(14px, env(safe-area-inset-right, 0px)) 6px max(14px, env(safe-area-inset-left, 0px)); }
+.qz-x { color: var(--ink); flex: none; width: 40px; height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); background: transparent; border-radius: 50%; }
+.qz-x:hover { border-color: var(--ink); }
+.qz-ttl { flex: 1; min-width: 0; font-weight: 800; font-size: 16px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qz-chip { flex: none; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--ink); color: var(--paper); }
+.qz-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 18px max(16px, env(safe-area-inset-right, 0px)) 28px max(16px, env(safe-area-inset-left, 0px)); }
+.qz-wrap { width: 100%; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.qz-h1 { margin: 4px 0 0; font-size: clamp(24px, 5vw, 34px); line-height: 1.15; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+.qz-lead { margin: 0; color: var(--ink-2); max-width: 56ch; }
+.qz-lv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.qz-card { color: var(--ink); text-align: left; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 14px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); }
+.qz-card:hover, .qz-card:focus-visible { border-color: var(--ink); outline: none; }
+.qz-card b { font-size: 18px; letter-spacing: -.01em; }
+.qz-card .d { font-size: 12.5px; color: var(--ink-2); }
+.qz-card .best { margin-top: 6px; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.qz-card .go { margin-top: 8px; align-self: flex-start; font-size: 12.5px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: var(--accent); color: #fff; }
+.qz-box { border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.qz-box h2 { margin: 0; font-size: 15px; letter-spacing: -.01em; }
+.qz-note { margin: 0; font-size: 12.5px; color: var(--ink-2); }
+.qz-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.qz-btn { border: 1px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 999px; padding: 10px 18px; font-size: 14px; font-weight: 700; }
+.qz-btn:hover { opacity: .88; }
+.qz-btn.g { background: transparent; color: var(--ink); border-color: var(--line); }
+.qz-btn.g:hover { border-color: var(--ink); opacity: 1; }
+.qz-btn.a { background: var(--accent); border-color: var(--accent); color: #fff; }
+.qz-btn:disabled { opacity: .5; cursor: default; }
+.qz-in { font: inherit; font-size: 15px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; min-width: 0; }
+.qz-in:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+.qz-tabs { display: flex; width: fit-content; max-width: 100%; border: 1px solid var(--line); border-radius: 2px; background: var(--panel); }
+.qz-tabs button { border: 0; background: transparent; padding: 7px 16px; font-size: 13px; font-weight: 700; color: var(--ink-2); min-width: 0; }
+.qz-tabs button + button { border-left: 1px solid var(--line); }
+.qz-tabs button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
+/* game */
+.qz-game { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 760px; margin: 0 auto;
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); }
+.qz-stat { flex: none; display: flex; align-items: baseline; gap: 14px; font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 13px; }
+.qz-stat b { color: var(--ink); font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.qz-stat .sp { flex: 1; }
+.qz-map { position: relative; flex: none; height: clamp(170px, 40dvh, 480px); height: clamp(170px, 40vh, 480px); border: 1px solid var(--line); border-radius: 4px; background: var(--panel); overflow: hidden; }
+@supports (height: 1dvh) { .qz-map { height: clamp(170px, 40dvh, 480px); } }
+.qz-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.qz-ctl { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 2; }
+.qz-pill { color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; width: 38px; height: 38px; padding: 0; font-size: 22px; line-height: 1; font-weight: 700; opacity: .96; }
+.qz-pill:hover { border-color: var(--ink); }
+.qz-pill:disabled { opacity: .38; cursor: default; }
+.qz-pill:disabled:hover { border-color: var(--line); }
+.qz-flash { position: absolute; left: 0; right: 0; bottom: 0; padding: 9px 14px; font-weight: 700; font-size: 14px; background: var(--ink); color: var(--paper); }
+.qz-flash.ok { background: #1f7a3d; color: #fff; }
+.qz-flash.no { background: #b3261e; color: #fff; }
+.qz-ask { flex: none; display: flex; gap: 8px; }
+.qz-ask input { flex: 1; font-size: 16px; padding: 12px 14px; }
+.qz-list { flex: 0 1 auto; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); -webkit-overflow-scrolling: touch; }
+.qz-list:empty { display: none; }
+.qz-list li { display: flex; align-items: baseline; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; min-width: 0; }
+.qz-list li:first-child { border-top: 0; }
+.qz-list li:hover, .qz-list li[aria-selected="true"] { background: var(--hl); }
+.qz-list li[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--accent); }
+.qz-list .n { font-weight: 700; flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qz-list .m { flex: 1; min-width: 0; font-size: 12.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qz-list .p { flex: none; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.qz-hint { flex: none; margin: 0; font-size: 12.5px; color: var(--ink-2); }
+.qz-empty { padding: 14px; color: var(--ink-2); font-size: 13px; }
+
+/* result */
+.qz-score { display: flex; align-items: baseline; gap: 10px; }
+.qz-score b { font-size: clamp(54px, 14vw, 92px); line-height: 1; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.qz-ans { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; align-items: stretch; }
+.qz-ans .qz-map { height: 200px; }
+.qz-ans .t { display: flex; flex-direction: column; gap: 4px; justify-content: center; min-width: 0; }
+.qz-ans .t b { font-size: 20px; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.qz-tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.qz-tbl th, .qz-tbl td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--line); font-size: 14px; overflow-wrap: anywhere; }
+.qz-tbl th { font-size: 12px; color: var(--ink-2); font-weight: 600; border-top: 0; }
+.qz-tbl td:first-child, .qz-tbl th:first-child { width: 3.2em; }
+.qz-tbl td:last-child, .qz-tbl th:last-child { text-align: right; width: 5em; }
+.qz-tbl tr.me td { background: var(--bar); font-weight: 700; }
+.qz-msg { min-height: 1.4em; margin: 0; font-size: 13px; color: var(--ink-2); }
+.qz-msg.err { color: #b3261e; }
+:root[data-theme="dark"] .qz-msg.err { color: #ff8a80; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .qz-msg.err { color: #ff8a80; } }
+@media (max-width: 560px) {
+  .qz-lv { grid-template-columns: 1fr; }
+  .qz-card { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+  .qz-card .go { margin: 0 0 0 auto; align-self: center; }
+  .qz-card .best { margin: 0; width: 100%; }
+  .qz-ans { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { #qz * { transition: none !important; animation: none !important; } }
+</style>
 <style id="tm-css">
 .wcn { position: relative; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; padding: 10px 48px 10px 16px; font-size: 14px; line-height: 1.5; text-align: center; background: var(--ink); color: var(--paper); }
 .wcn-warn { background: var(--accent); color: #fff; }
@@ -1412,6 +1751,58 @@ body { margin: 0; padding-top: 0; }
 .rpt-b.rpt-p { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .rpt-b:disabled { opacity: .5; cursor: default; }
 .rpt-ov button:focus-visible, .rpt-ov select:focus-visible, .rpt-ov textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+.rptrow button.rpt-ic { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
+<style id="rvw-css">
+.rvw { margin: 18px 20px 0; border-top: 1px solid var(--line); padding-top: 12px; }
+.rvw > summary { cursor: pointer; font-weight: 700; font-size: 14px; list-style: none; display: flex; align-items: center; gap: 8px; }
+.rvw > summary::-webkit-details-marker { display: none; }
+.rvw > summary::after { content: '▾'; font-size: 11px; color: var(--ink-2); }
+.rvw[open] > summary::after { content: '▴'; }
+.rvw-b { display: flex; flex-direction: column; gap: 10px; padding: 10px 0 2px; min-width: 0; }
+.rvw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.rvw-st { color: var(--accent); letter-spacing: 1px; font-size: 14px; white-space: nowrap; }
+.rvw-avg { font-size: 13px; color: var(--ink-2); }
+.rvw-note { margin: 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+.rvw-err { color: #b3261e; }
+:root[data-theme="dark"] .rvw-err { color: #ff8a80; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rvw-err { color: #ff8a80; } }
+.rvw-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.rvw-form { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.rvw-rate { display: flex; gap: 2px; }
+.rvw-star { font: inherit; font-size: 24px; line-height: 1; padding: 2px 3px; border: 0; background: transparent; color: var(--accent); cursor: pointer; }
+.rvw-ta, .rvw-in { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg, var(--panel)); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.rvw-ta { resize: vertical; min-height: 70px; width: 100%; }
+.rvw-in { flex: 1; }
+.rvw-btn { font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+.rvw-btn:hover { border-color: var(--ink); }
+.rvw-btn.rvw-p { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.rvw-btn:disabled { opacity: .5; cursor: default; }
+.rvw-link { font: inherit; font-size: 12.5px; color: var(--ink-2); background: transparent; border: 0; text-decoration: underline; cursor: pointer; padding: 0; }
+.rvw-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rvw-item { padding: 10px 0; border-top: 1px solid var(--line); min-width: 0; }
+.rvw-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.rvw-name { font-size: 13px; }
+.rvw-date { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; margin-right: auto; }
+.rvw-del { font: inherit; font-size: 12px; color: var(--ink-2); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+.rvw-del[data-arm] { color: #b3261e; border-color: #b3261e; }
+.rvw-text { margin: 4px 0 0; font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rvw-foot { justify-content: space-between; }
+.rvw button:focus-visible, .rvw textarea:focus-visible, .rvw input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acct-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+.acct-err { color: #b3261e; }
+:root[data-theme="dark"] .acct-err { color: #ff8a80; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .acct-err { color: #ff8a80; } }
+#acctgrp { border-top: 1px solid var(--line); padding-top: 12px; }
+.acct-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.acct-in { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+.acct-in:focus-visible, .acct-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acct-tag { flex: none; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.acct-btn { align-self: flex-start; flex: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+.acct-btn:hover { border-color: var(--ink); }
+.acct-btn.acct-p { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.acct-btn:disabled { opacity: .5; cursor: default; }
+.rvw-as { flex: 1; min-width: 0; }
 </style>
 <style id="adm-css">
 .admopen, .admopen body { overflow: hidden; }
@@ -1508,6 +1899,7 @@ body { margin: 0; padding-top: 0; }
         <button type="button" class="hero-btn p" data-act="city"></button>
         <button type="button" class="hero-btn p" data-act="urban"></button>
         <button type="button" class="hero-btn s" data-act="cmp"></button>
+        <button type="button" class="hero-btn s" data-act="quiz"></button>
         <button type="button" class="hero-btn s" data-act="guide"></button>
       </div>
     </div>
@@ -1597,7 +1989,7 @@ body { margin: 0; padding-top: 0; }
   </main>
   <p class="credit" id="frefs"></p>
   <p class="rptfoot" id="rptfoot" hidden><button type="button" data-rptfoot="1"></button></p>
-  <p class="appver" id="appver">v.1.3.12</p>
+  <p class="appver" id="appver">v.1.6</p>
 </div>
 <div class="cmpbar" id="cmpbar" role="status" hidden></div>
 <div class="cmpov" id="cmpov" role="dialog" aria-modal="true" aria-labelledby="cmph" hidden></div>
@@ -2852,6 +3244,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     detail.innerHTML = '<div class="who">' + flagImg(c.cc) + '<div><h2>' + esc(plainName(c)) + star(c) + (nat ? '<span class="nat" lang="' + (CCLANG[c.cc] || '') + '">' + esc(nat) + '</span>' : '') + '</h2><p>' + esc(sub) + '</p></div>' + cmpBtnHtml(c) + '</div>' +
       '<div id="distnote">' + distNote(c) + '</div><p class="intro">' + introOf(c) + '</p>' + tmiBlock(key) +
       '<div class="stats">' + stats + '</div>' + moreStats + uaBlock(c) + landmarkBlock(key) + (window.WCITM ? window.WCITM.rowHtml() : '');
+    if (window.WCIRV) window.WCIRV.mount(detail, rptCtx());
   }
   var tmiCur = {};
   function tmiBlock(key) {
@@ -3659,10 +4052,10 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
   var regEl = document.getElementById('hero-reg');
 
   var TX = {
-    ko: { mark: '세계 도시 인덱스', btns: ['행정구역 인구순위', '도시권 보기', '랜덤도시 비교', '가이드'], lang: 'English', langAria: 'English로 전환', nav: '사이트', foot: '순위 종류', sec: '소개',
+    ko: { mark: '세계 도시 인덱스', btns: ['행정구역 인구순위', '도시권 보기', '랜덤도시 비교', '도시 퀴즈', '가이드'], lang: 'English', langAria: 'English로 전환', nav: '사이트', foot: '순위 종류', sec: '소개',
       topics: ['인구', '경제력', '방문객', '기후', '인프라'],
       map: '도시가 밝게 표시된 세계 지도', reg: ['동아시아', '유럽', '북미', '남미', '아프리카', '서·남아시아', '동남아시아'] },
-    en: { mark: 'World City Index', btns: ['City population', 'Urban areas', 'Compare random cities', 'Guide'], lang: '한국어', langAria: 'Switch to 한국어', nav: 'Site', foot: 'Rankings', sec: 'Introduction',
+    en: { mark: 'World City Index', btns: ['City population', 'Urban areas', 'Compare random cities', 'City quiz', 'Guide'], lang: '한국어', langAria: 'Switch to 한국어', nav: 'Site', foot: 'Rankings', sec: 'Introduction',
       topics: ['Population', 'Economy', 'Visitors', 'Climate', 'Infrastructure'],
       map: 'World map with cities glowing', reg: ['East Asia', 'Europe', 'North America', 'South America', 'Africa', 'West & South Asia', 'Southeast Asia'] }
   };
@@ -3801,6 +4194,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
   }
   // the four entry buttons: two ranking screens, a random comparison, and the guide
   function act(a) {
+    if (a === 'quiz') { if (window.__openQuiz) window.__openQuiz(); return; }
     if (a === 'guide') { if (window.__openGuide) window.__openGuide(); return; }
     if (a === 'cmp') { if (window.__wci && window.__wci.cmpRandom) window.__wci.cmpRandom(); return; }
     var tab = document.querySelector('#tabs button[data-g="pop"]'); if (tab) tab.click();
@@ -4058,6 +4452,630 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
   function repaint() { if (built && !ov.hidden) { clearT(); paint(); } }
   new MutationObserver(repaint).observe(root, { attributes: true, attributeFilter: ['lang', 'data-theme'] });
   if (window.matchMedia) { var mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', repaint); }
+})();
+</script>
+
+<script id="wci-quiz">
+/* City quiz: show an urban-area outline, type the city name (autocomplete list), game ends at the first wrong answer.
+   Outlines come from vec/ua.json (same file the map uses). Leaderboard + Google sign-in use Firebase (config from fb-config.js). */
+(function () {
+  if (typeof CITYDATA === 'undefined' || typeof UAS === 'undefined') return;
+  if (!window.WCIFB) window.WCIFB = { on: false, init: function () { return Promise.reject(new Error('off')); }, fb: function () { return null; }, user: function () { return null; }, onAuth: function () {}, nick: function () { return ''; }, setNick: function () {} };
+  var FBON = !!WCIFB.on;
+  var root = document.documentElement;
+  var LV = { easy: { th: 3, i: 0 }, mid: { th: 1, i: 1 }, hard: { th: 0, i: 2 } };
+  var LVS = ['easy', 'mid', 'hard'];
+  var MAXLIST = 80;
+
+  var TX = {
+    ko: {
+      title: '도시권 퀴즈', close: '닫기', menu: '메뉴', quit: '그만하기',
+      h1: '도시권 경계를 보고\n어느 도시인지 맞혀 보십시오',
+      lead: '도시권(연속 시가지)의 경계와 위성사진을 보고 어느 도시인지 맞히는 퀴즈입니다. 틀리면 게임이 종료됩니다.',
+      lv: { easy: '초급', mid: '중급', hard: '고급' },
+      lvd: { easy: '도시권 인구 300만 명 이상', mid: '도시권 인구 100만 명 이상', hard: '모든 도시권' },
+      cnt: function (n) { return n.toLocaleString('ko-KR') + '개 도시권'; },
+      best: '내 최고 기록', none: '기록 없음', pts: function (n) { return n + '문제'; }, start: '시작',
+      acct: '계정 · 리더보드', acctOff: '리더보드가 아직 연결되지 않았습니다. 기록은 이 기기에만 저장됩니다.',
+      acctIn: '구글 계정으로 로그인하면 기록이 리더보드에 저장됩니다. 로그인하지 않아도 게임은 가능합니다.',
+      login: '구글로 로그인', as: function (n) { return '로그인 계정 닉네임: ' + n; }, nickHelp: '닉네임과 로그아웃은 설정(톱니바퀴 아이콘)에서 변경할 수 있습니다.',
+      lbShow: '리더보드', lbTitle: '리더보드', lbEmpty: '아직 기록이 없습니다. 첫 번째 기록을 남겨 보십시오.', lbFail: '리더보드를 불러오지 못했습니다.', lbLoad: '불러오는 중…',
+      rank: '순위', name: '닉네임', score: '점수',
+      loading: '도시권 경계를 불러오는 중…', loadFail: '경계 데이터를 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주십시오.', retry: '다시 시도',
+      ph: '도시 이름을 입력하십시오', zin: '확대', zout: '축소', zoomLbl: '축척',
+      noMatch: '일치하는 도시가 없습니다.', q: function (n) { return n + '번째 문제'; }, streak: '연속 정답', best2: '최고',
+      ok: function (n) { return '정답! ' + n; }, no: function (n) { return '오답 · 선택: ' + n; },
+      over: '게임 종료', overAll: '모든 문제를 맞혔습니다!', answerIs: '정답', yours: '내가 고른 답', again: '다시 하기', toMenu: '메뉴로', newBest: '최고 기록 경신!',
+      scoreUnit: '문제 연속 정답', saving: '리더보드에 저장하는 중…', saved: function (r) { return '리더보드에 저장했습니다.' + (r ? ' 현재 ' + r + '위' : ''); },
+      savedBest: function (b) { return '이미 더 높은 기록(' + b + '문제)이 저장되어 있습니다.'; },
+      saveFail: '리더보드에 저장하지 못했습니다. 로그인 상태와 인터넷 연결을 확인해 주십시오.', needLogin: '로그인하면 이 기록을 리더보드에 등록할 수 있습니다.',
+      popup: '로그인 창이 닫혔습니다.', domain: '이 주소가 Firebase에 승인되지 않았습니다. (관리자: Authentication > 설정 > 승인된 도메인)',
+      scale: 'km', pop: function (p) { return p >= 10 ? Math.round(p / 10).toLocaleString('ko-KR') + '만' : Math.round(p * 1000).toLocaleString('ko-KR') + '명'; }
+    },
+    en: {
+      title: 'Urban-area quiz', close: 'Close', menu: 'Menu', quit: 'Stop',
+      h1: 'Name the city\nfrom its urban-area outline',
+      lead: 'Look at the outline and satellite view of a built-up urban area and name the city. The game ends at your first mistake.',
+      lv: { easy: 'Easy', mid: 'Medium', hard: 'Hard' },
+      lvd: { easy: 'Urban areas of 3 million or more', mid: 'Urban areas of 1 million or more', hard: 'Every urban area' },
+      cnt: function (n) { return n.toLocaleString('en-US') + ' urban areas'; },
+      best: 'Your best', none: 'No record', pts: function (n) { return n + (n === 1 ? ' answer' : ' answers'); }, start: 'Play',
+      acct: 'Account · leaderboard', acctOff: 'The leaderboard is not connected yet. Your best scores stay on this device.',
+      acctIn: 'Sign in with Google to save your score to the leaderboard. You can play without signing in.',
+      login: 'Sign in with Google', as: function (n) { return 'Signed in with nickname: ' + n; }, nickHelp: 'Change your nickname or sign out in Settings (gear icon).',
+      lbShow: 'Leaderboard', lbTitle: 'Leaderboard', lbEmpty: 'No scores yet. Be the first!', lbFail: 'Could not load the leaderboard.', lbLoad: 'Loading…',
+      rank: 'Rank', name: 'Nickname', score: 'Score',
+      loading: 'Loading urban-area outlines…', loadFail: 'Could not load the outline data. Check your connection and try again.', retry: 'Try again',
+      ph: 'Type a city name', zin: 'Zoom in', zout: 'Zoom out', zoomLbl: 'Scale',
+      noMatch: 'No matching city.', q: function (n) { return 'Question ' + n; }, streak: 'Streak', best2: 'Best',
+      ok: function (n) { return 'Correct! ' + n; }, no: function (n) { return 'Wrong · you chose ' + n; },
+      over: 'Game over', overAll: 'You cleared every question!', answerIs: 'Answer', yours: 'Your answer', again: 'Play again', toMenu: 'Menu', newBest: 'New personal best!',
+      scoreUnit: 'in a row', saving: 'Saving to the leaderboard…', saved: function (r) { return 'Saved to the leaderboard.' + (r ? ' Now #' + r : ''); },
+      savedBest: function (b) { return 'A higher score (' + b + ') is already saved.'; },
+      saveFail: 'Could not save to the leaderboard. Check your sign-in and connection.', needLogin: 'Sign in to put this score on the leaderboard.',
+      popup: 'The sign-in window was closed.', domain: 'This address is not authorised in Firebase (admin: Authentication > Settings > Authorised domains).',
+      scale: 'km', pop: function (p) { return p >= 1000 ? (p / 1000).toFixed(1) + 'M' : Math.round(p) + 'k'; }
+    }
+  };
+  function lang() { return (root.lang || '').slice(0, 2) === 'en' ? 'en' : 'ko'; }
+  function T() { return TX[lang()]; }
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* ignore */ } return null; }
+
+  /* ---------- city index (built once, on first open) ---------- */
+  var IDX = null, UAMEMB = null, DN = {};
+  function strip(s) { return String(s || '').replace(/[\s·.\-'’`()\/,]+/g, ''); }
+  function foldEn(s) { return strip(String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()); }
+  function buildIndex() {
+    if (IDX) return;
+    IDX = [];
+    for (var i = 0; i < CITYDATA.length; i++) {
+      var r = CITYDATA[i];
+      if (r[14]) continue;   // hidden ward / neighbourhood rows
+      IDX.push({ i: i, p: r[4] || 0, ko: strip(r[5]), en: foldEn(r[0]) });
+    }
+    IDX.sort(function (a, b) { return b.p - a.p; });
+    UAMEMB = {};
+    for (var j = 0; j < CITYDATA.length; j++) { var u = CITYDATA[j][6]; if (u >= 0 && CITYDATA[j][7] === 0) (UAMEMB[u] = UAMEMB[u] || {})[j] = 1; }
+  }
+  function cityName(i, l) { var r = CITYDATA[i]; return l === 'ko' ? (r[5] || r[0]) : r[0]; }
+  function countryName(cc, l) {
+    var k = l + cc; if (DN[k] != null) return DN[k];
+    var n = cc;
+    try { if (window.Intl && Intl.DisplayNames) { var d = DN['_' + l] || (DN['_' + l] = new Intl.DisplayNames([l], { type: 'region' })); n = d.of(cc) || cc; } } catch (e) { n = cc; }
+    return (DN[k] = n);
+  }
+  function uaLabel(qi, l) {
+    var u = UAS[qi];
+    if (l === 'ko') {
+      var names = [], n = Math.max(1, u[9] || 1);
+      for (var k = 0; k < n && k < u[8].length; k++) names.push(cityName(u[8][k], 'ko'));
+      return names.join('–') || u[0];
+    }
+    return u[0];
+  }
+  function answerSet(qi) {
+    var u = UAS[qi], set = {}, n = Math.max(1, u[9] || 1);
+    for (var k = 0; k < n && k < u[8].length; k++) set[u[8][k]] = 1;
+    set[u[7]] = 1;
+    var m = UAMEMB[qi]; if (m) for (var x in m) set[x] = 1;
+    return set;
+  }
+
+  /* ---------- Hangul-aware prefix matching (works while a syllable is still being composed) ---------- */
+  var CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', JONG = ' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
+  function syl(c) { var k = c.charCodeAt(0) - 0xAC00; if (k < 0 || k > 11171) return null; return { cho: Math.floor(k / 588), jung: Math.floor((k % 588) / 28), jong: k % 28 }; }
+  function lastOk(L, N, nextCh) {
+    if (L === N) return true;
+    var a = syl(L), b = syl(N);
+    if (!a) {   // lone consonant typed so far
+      return !!b && CHO.indexOf(L) === b.cho && CHO.indexOf(L) >= 0;
+    }
+    if (!b) return false;
+    // "랃" while typing "라디": same syllable body, final consonant = initial of the next syllable
+    if (a.jong && a.cho === b.cho && a.jung === b.jung && b.jong === 0 && nextCh) {
+      var jc = JONG.charAt(a.jong), ns = syl(nextCh);
+      if (ns && CHO.charAt(ns.cho) === jc) return true;
+    }
+    return false;
+  }
+  function koPrefix(name, q, loose) {
+    var n = q.length; if (n > name.length) return false;
+    for (var i = 0; i < n - 1; i++) if (name.charCodeAt(i) !== q.charCodeAt(i)) return false;
+    var L = q.charAt(n - 1), N = name.charAt(n - 1);
+    if (L === N) return true;
+    if (!syl(L)) return lastOk(L, N, name.charAt(n));   // a lone consonant/vowel typed so far
+    return loose ? lastOk(L, N, name.charAt(n)) : false;   // "랃" while still typing "라디": only tried when the exact syllable matches nothing
+  }
+  function search(raw) {
+    var q = strip(raw); if (!q) return [];
+    var ko = /[ㄱ-ㆎ가-힣]/.test(q);
+    if (!ko) q = foldEn(q);
+    if (!q) return [];
+    var out = [], i, x;
+    for (i = 0; i < IDX.length && out.length < MAXLIST; i++) {
+      x = IDX[i];
+      if (ko ? (x.ko && koPrefix(x.ko, q, false)) : (x.en.indexOf(q) === 0)) out.push(x.i);
+    }
+    if (!out.length && ko) {
+      for (i = 0; i < IDX.length && out.length < MAXLIST; i++) { x = IDX[i]; if (x.ko && koPrefix(x.ko, q, true)) out.push(x.i); }
+    }
+    if (!out.length) {   // nothing starts with it: fall back to "contains"
+      for (i = 0; i < IDX.length && out.length < MAXLIST; i++) {
+        x = IDX[i];
+        if (ko ? (x.ko && x.ko.indexOf(q) > 0) : (x.en.indexOf(q) > 0)) out.push(x.i);
+      }
+    }
+    return out;
+  }
+
+  /* ---------- outlines ---------- */
+  var UAP = null, UASTATE = 0, UACBS = [];
+  function decode(list) {
+    var bb = [1e9, 1e9, -1e9, -1e9];
+    var paths = list.map(function (f) {
+      var n = f.length / 2, a = new Int32Array(f.length), x = f[0], y = f[1]; a[0] = x; a[1] = y;
+      for (var i = 1; i < n; i++) { x += f[2 * i]; y += f[2 * i + 1]; a[2 * i] = x; a[2 * i + 1] = y; }
+      for (var j = 0; j < a.length; j += 2) { if (a[j] < bb[0]) bb[0] = a[j]; if (a[j] > bb[2]) bb[2] = a[j]; if (a[j + 1] < bb[1]) bb[1] = a[j + 1]; if (a[j + 1] > bb[3]) bb[3] = a[j + 1]; }
+      return a;
+    });
+    return { paths: paths, bb: bb };
+  }
+  function loadUA(cb) {
+    if (UAP) { cb(true); return; }
+    UACBS.push(cb);
+    if (UASTATE === 1) return;
+    UASTATE = 1;
+    fetch('vec/ua.json').then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function (d) {
+      var m = {}; Object.keys(d.u).forEach(function (k) { m[k] = decode(d.u[k]); });
+      UAP = m; UASTATE = 2; var l = UACBS; UACBS = []; l.forEach(function (f) { f(true); });
+    }).catch(function () { UASTATE = 0; var l = UACBS; UACBS = []; l.forEach(function (f) { f(false); }); });
+  }
+  function css(name, fb) { var v = getComputedStyle(root).getPropertyValue(name).trim(); return v || fb; }
+  var ZF = [1, 0.6, 0.38];   // three zoom levels: the outline fitted to the frame, then two steps wider
+  var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/', TILES = {}, NT = 0;
+  function tileImg(z, x, y, cb) {
+    var k = z + '/' + y + '/' + x, t = TILES[k];
+    if (t) return t.st === 1 ? t.img : null;
+    if (NT > 600) { TILES = {}; NT = 0; }
+    var img = new Image(); t = TILES[k] = { img: img, st: 0 }; NT++;
+    img.onload = function () { t.st = 1; cb(); };
+    img.onerror = function () { t.st = 2; };
+    img.src = ESRI + k;
+    return null;
+  }
+  function mercY(lat) { return (1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2; }
+  function drawLater(cv) { if (cv._raf) return; cv._raf = requestAnimationFrame(function () { cv._raf = 0; if (cv.isConnected && cv._d) drawShape(cv, cv._d.qi, cv._d.o); }); }
+  // outline of one urban area (optionally over Esri World Imagery); Web-Mercator so the tiles line up. o.far zooms out one step.
+  function drawShape(cv, qi, o) {
+    o = o || {}; cv._d = { qi: qi, o: o };
+    var reg = UAP && UAP[qi]; if (!reg) return;
+    var dpr = Math.min(3, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    var bb = reg.bb, lonMin = bb[0] / 1000, lonMax = bb[2] / 1000, latMin = bb[1] / 1000, latMax = bb[3] / 1000;
+    var x0 = (lonMin + 180) / 360, x1 = (lonMax + 180) / 360, yT = mercY(latMax), yB = mercY(latMin);
+    var spanX = Math.max(1e-7, x1 - x0), spanY = Math.max(1e-7, yB - yT);
+    var padT = 22, padS = 22, padB = 44;
+    var s = Math.min((w - 2 * padS) / spanX, (h - padT - padB) / spanY) * ZF[o.zl || 0];   // screen px per world unit (world = 1 at zoom 0)
+    var cxw = (x0 + x1) / 2, cyw = (yT + yB) / 2, cx = w / 2, cy = padT + (h - padT - padB) / 2;
+    function X(lon) { return cx + ((lon + 180) / 360 - cxw) * s; }
+    function Y(lat) { return cy + (mercY(lat) - cyw) * s; }
+    var acc = css('--accent', '#DD3F1B'), ink = css('--ink', '#202020'), panel = css('--panel', '#fff');
+    c.fillStyle = panel; c.fillRect(0, 0, w, h);
+    {
+      var z = Math.max(0, Math.min(17, Math.round(Math.log(s * dpr / 256) / Math.LN2))), n = Math.pow(2, z), ts = s / n;
+      var txa = Math.floor((cxw - cx / s) * n), txb = Math.floor((cxw + (w - cx) / s) * n), tya = Math.floor((cyw - cy / s) * n), tyb = Math.floor((cyw + (h - cy) / s) * n);
+      var redraw = function () { drawLater(cv); };
+      for (var ty = Math.max(0, tya); ty <= Math.min(n - 1, tyb); ty++) for (var tx = txa; tx <= txb; tx++) {
+        var img = tileImg(z, ((tx % n) + n) % n, ty, redraw);
+        if (img) c.drawImage(img, cx + (tx / n - cxw) * s - 0.3, cy + (ty / n - cyw) * s - 0.3, ts + 0.6, ts + 0.6);
+      }
+    }
+    c.beginPath();
+    reg.paths.forEach(function (a) {
+      c.moveTo(X(a[0] / 1000), Y(a[1] / 1000));
+      for (var j = 2; j < a.length; j += 2) c.lineTo(X(a[j] / 1000), Y(a[j + 1] / 1000));
+      c.closePath();
+    });
+    c.lineJoin = 'round';
+    c.globalAlpha = 0.16; c.fillStyle = acc; c.fill('evenodd'); c.globalAlpha = 1;
+    c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 4.4; c.stroke();
+    c.strokeStyle = acc; c.lineWidth = 2.2; c.stroke();
+    // scale bar
+    var mPx = 40075016.686 * Math.cos((latMin + latMax) / 2 * Math.PI / 180) / s, kmPx = 1 / (mPx / 1000), target = Math.min(w * 0.3, 150) / kmPx, steps = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000], km = steps[0];
+    for (var i = 0; i < steps.length; i++) if (steps[i] <= target) km = steps[i];
+    var bw = km * kmPx, bx = 14, by = h - 16, lab = (km < 1 ? km : km.toLocaleString()) + ' ' + T().scale;
+    c.font = '600 12px ' + (css('--font-body', 'sans-serif'));
+    var pw = Math.max(bw, c.measureText(lab).width) + 16;
+    c.globalAlpha = 0.86; c.fillStyle = panel; c.fillRect(bx - 8, by - 28, pw, 36); c.globalAlpha = 1;
+    c.strokeStyle = ink; c.fillStyle = ink; c.lineWidth = 2; c.beginPath(); c.moveTo(bx, by - 5); c.lineTo(bx, by); c.lineTo(bx + bw, by); c.lineTo(bx + bw, by - 5); c.stroke();
+    c.textBaseline = 'bottom'; c.fillText(lab, bx, by - 8);
+    { c.font = '10px ' + (css('--font-body', 'sans-serif')); c.textAlign = 'right'; c.fillStyle = 'rgba(255,255,255,.92)'; c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 3; c.fillText('Imagery © Esri, Maxar, Earthstar Geographics', w - 8, h - 6); c.shadowBlur = 0; c.textAlign = 'left'; }
+  }
+
+  /* ---------- scores: this device ---------- */
+  function bestLocal(lv) { try { return (JSON.parse(ls('wci-qz-best') || '{}') || {})[lv] || 0; } catch (e) { return 0; } }
+  function setBestLocal(lv, n) { var o = {}; try { o = JSON.parse(ls('wci-qz-best') || '{}') || {}; } catch (e) { o = {}; } o[lv] = n; ls('wci-qz-best', JSON.stringify(o)); }
+
+  /* ---------- Firebase (loaded lazily) ---------- */
+  var FB = null, user = null;
+  function fbInit() { return WCIFB.init().then(function (f) { FB = f; user = WCIFB.user(); return f; }); }
+  function onAuth(f) { WCIFB.onAuth(function (u) { user = u || null; f(user); }); }
+  function nickOf() { return WCIFB.name(); }
+  function colRef(lv) { return FB.S.collection(FB.db, 'quiz', lv, 'scores'); }
+  function lbTop(lv) {
+    return fbInit().then(function () {
+      return FB.S.getDocs(FB.S.query(colRef(lv), FB.S.orderBy('score', 'desc'), FB.S.limit(20)));
+    }).then(function (snap) { return snap.docs.map(function (d) { var x = d.data(); return { uid: d.id, name: String(x.name || '').slice(0, 16), score: x.score | 0 }; }); });
+  }
+  function lbRank(lv, score) {
+    return FB.S.getCountFromServer(FB.S.query(colRef(lv), FB.S.where('score', '>', score))).then(function (r) { return r.data().count + 1; });
+  }
+  function lbSave(lv, score) {
+    return fbInit().then(function () {
+      if (!user) throw new Error('nouser');
+      var ref = FB.S.doc(FB.db, 'quiz', lv, 'scores', user.uid), name = (nickOf() || 'player').slice(0, 20);
+      return FB.S.getDoc(ref).then(function (d) {
+        var old = d.exists() ? (d.data().score | 0) : 0, oldName = d.exists() ? d.data().name : null;
+        if (score <= old && oldName === name) return { kept: old, rank: null };
+        var s = Math.max(score, old);
+        return FB.S.setDoc(ref, { uid: user.uid, name: name, score: s, ts: FB.S.serverTimestamp() }).then(function () {
+          return lbRank(lv, s).catch(function () { return null; }).then(function (rk) { return { kept: score < old ? old : 0, rank: rk }; });
+        });
+      });
+    });
+  }
+
+  /* ---------- UI ---------- */
+  var ov = null, bar = null, bodyEl = null, S = { screen: 'menu', lv: null, pool: [], idx: 0, score: 0, q: null, ans: null, locked: false, over: null, lastFocus: null, lbLv: 'easy', pending: null, saveMsg: '' };
+  var gameEls = null, ro = null;
+  S.zl = Math.max(0, Math.min(2, parseInt(ls('wci-qz-zl'), 10) || 0));
+  function mapOpts() { return { zl: S.zl }; }
+
+  function openQuiz() {
+    if (ov && !ov.hidden) return;
+    buildIndex();
+    if (!ov) build();
+    S.lastFocus = document.activeElement;
+    ov.hidden = false; root.classList.add('qz-open');
+    S.screen = 'menu'; render();
+    if (FBON) fbInit().catch(function () { /* leaderboard stays off */ });
+    loadUA(function (ok) { if (ok && ov && !ov.hidden && S.screen === 'menu') renderMenu(); });
+  }
+  function closeQuiz() {
+    if (!ov) return;
+    ov.hidden = true; root.classList.remove('qz-open');
+    if (ro) { ro.disconnect(); ro = null; }
+    if (S.lastFocus && S.lastFocus.focus) { try { S.lastFocus.focus(); } catch (e) { /* ignore */ } }
+  }
+  function build() {
+    ov = el('div'); ov.id = 'qz'; ov.hidden = true; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', TX.ko.title);
+    bar = el('div', 'qz-bar'); ov.appendChild(bar);
+    bodyEl = el('div', 'qz-host'); bodyEl.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;'; ov.appendChild(bodyEl);
+    document.body.appendChild(ov);
+    ov.addEventListener('keydown', function (e) { if (e.key !== 'Escape' || e.defaultPrevented) return; if (S.screen === 'game') { if (gameEls && gameEls.inp.value && !S.locked) { gameEls.inp.value = ''; update(); } return; } closeQuiz(); });
+    onAuth(function () { if (ov && !ov.hidden && (S.screen === 'menu' || S.screen === 'over')) render(); if (S.pending && user) flushPending(); });
+    new MutationObserver(function () { if (ov && !ov.hidden) render(true); }).observe(root, { attributes: true, attributeFilter: ['lang', 'data-theme'] });
+  }
+  var CHEV = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+  function setBar(title, left, chip) {
+    bar.textContent = '';
+    var t = T();
+    var x = el('button', 'qz-x'); x.type = 'button'; x.innerHTML = CHEV; x.setAttribute('aria-label', left || t.close); x.title = left || t.close;
+    x.addEventListener('click', function () { if (left === t.menu || left === t.quit) { if (S.screen === 'game') endGame(false); else { S.screen = 'menu'; render(); } } else closeQuiz(); });
+    bar.appendChild(x);
+    bar.appendChild(el('div', 'qz-ttl', title));
+    if (chip) bar.appendChild(el('span', 'qz-chip', chip));
+  }
+  function body(node) { bodyEl.textContent = ''; bodyEl.appendChild(node); }
+  function render(langOnly) {
+    if (!ov) return;
+    if (S.screen === 'menu') renderMenu();
+    else if (S.screen === 'game') { if (langOnly && gameEls) { renderGame(true); } else renderGame(); }
+    else if (S.screen === 'over') renderOver();
+    else if (S.screen === 'loading') renderLoading();
+  }
+
+  /* menu */
+  function renderMenu() {
+    var t = T(), l = lang();
+    ov.setAttribute('aria-label', t.title);
+    setBar(t.title, t.close);
+    var host = el('div', 'qz-body'), wrap = el('div', 'qz-wrap'); host.appendChild(wrap);
+    var h = el('h1', 'qz-h1'); t.h1.split('\n').forEach(function (line, i) { if (i) h.appendChild(document.createElement('br')); h.appendChild(document.createTextNode(line)); }); wrap.appendChild(h);
+    wrap.appendChild(el('p', 'qz-lead', t.lead));
+    var grid = el('div', 'qz-lv');
+    var counts = { easy: 0, mid: 0, hard: 0 };
+    UAS.forEach(function (u, ix) { if (UAP && !UAP[ix]) return; if (u[1] >= 3) counts.easy++; if (u[1] >= 1) counts.mid++; counts.hard++; });
+    LVS.forEach(function (k) {
+      var b = el('button', 'qz-card'); b.type = 'button'; b.setAttribute('data-lv', k);
+      b.appendChild(el('b', null, t.lv[k])); b.appendChild(el('span', 'd', t.lvd[k])); b.appendChild(el('span', 'd', t.cnt(counts[k])));
+      var bl = bestLocal(k); b.appendChild(el('span', 'best', t.best + ': ' + (bl ? t.pts(bl) : t.none)));
+      b.appendChild(el('span', 'go', t.start));
+      b.addEventListener('click', function () { startGame(k); });
+      grid.appendChild(b);
+    });
+    wrap.appendChild(grid);
+
+    var acct = el('div', 'qz-box'); acct.appendChild(el('h2', null, t.acct));
+    if (!FBON) { acct.appendChild(el('p', 'qz-note', t.acctOff)); }
+    else if (!user) {
+      acct.appendChild(el('p', 'qz-note', t.acctIn));
+      var r1 = el('div', 'qz-row'), lb = el('button', 'qz-btn a', t.login); lb.type = 'button'; lb.id = 'qz-login'; lb.addEventListener('click', doLogin); r1.appendChild(lb); acct.appendChild(r1);
+    } else {
+      acct.appendChild(el('p', 'qz-note', t.as(nickOf())));
+      acct.appendChild(el('p', 'qz-note', t.nickHelp));
+    }
+    var msg = el('p', 'qz-msg'); msg.id = 'qz-acctmsg'; acct.appendChild(msg);
+    wrap.appendChild(acct);
+
+    var lbBox = el('div', 'qz-box'); lbBox.appendChild(el('h2', null, t.lbTitle));
+    var tabs = el('div', 'qz-tabs');
+    LVS.forEach(function (k) { var b = el('button', null, t.lv[k]); b.type = 'button'; b.setAttribute('aria-pressed', S.lbLv === k ? 'true' : 'false'); b.addEventListener('click', function () { S.lbLv = k; renderMenu(); }); tabs.appendChild(b); });
+    lbBox.appendChild(tabs);
+    var holder = el('div'); lbBox.appendChild(holder); wrap.appendChild(lbBox);
+    fillBoard(holder, S.lbLv, null);
+    body(host);
+  }
+  function doLogin() {
+    var t = T(), m = $('qz-acctmsg'); if (m) { m.textContent = ''; m.className = 'qz-msg'; }
+    WCIFB.login().catch(function (e) {
+      var code = e && e.code || '', mm = $('qz-acctmsg'); if (!mm) return;
+      mm.className = 'qz-msg err';
+      mm.textContent = code === 'auth/unauthorized-domain' ? t.domain : (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') ? t.popup : (t.lbFail + ' (' + (code || e && e.message || 'error') + ')');
+    });
+  }
+  function fillBoard(holder, lv, meUid) {
+    var t = T();
+    holder.textContent = '';
+    if (!FBON) { holder.appendChild(el('p', 'qz-note', t.acctOff)); return; }
+    holder.appendChild(el('p', 'qz-note', t.lbLoad));
+    lbTop(lv).then(function (rows) {
+      if (!holder.isConnected) return;
+      holder.textContent = '';
+      if (!rows.length) { holder.appendChild(el('p', 'qz-note', t.lbEmpty)); return; }
+      var tb = el('table', 'qz-tbl'), th = el('tr');
+      [t.rank, t.name, t.score].forEach(function (x) { th.appendChild(el('th', null, x)); }); tb.appendChild(th);
+      var me = meUid || (user && user.uid);
+      rows.forEach(function (r, i) {
+        var tr = el('tr', me && r.uid === me ? 'me' : ''); tr.appendChild(el('td', null, String(i + 1))); tr.appendChild(el('td', null, r.name || '—')); tr.appendChild(el('td', null, String(r.score)));
+        tb.appendChild(tr);
+      });
+      holder.appendChild(tb);
+    }).catch(function () { if (!holder.isConnected) return; holder.textContent = ''; holder.appendChild(el('p', 'qz-msg err', t.lbFail)); });
+  }
+
+  /* loading */
+  function renderLoading() {
+    var t = T(); setBar(t.title, t.menu);
+    var host = el('div', 'qz-body'), w = el('div', 'qz-wrap');
+    w.appendChild(el('p', 'qz-lead', t.loading)); host.appendChild(w); body(host);
+  }
+
+  /* game */
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+  function startGame(lv) {
+    S.lv = lv; S.screen = 'loading'; render();
+    loadUA(function (ok) {
+      if (S.screen !== 'loading' || S.lv !== lv) return;
+      if (!ok) {
+        var t = T(); setBar(t.title, t.menu);
+        var host = el('div', 'qz-body'), w = el('div', 'qz-wrap'); w.appendChild(el('p', 'qz-msg err', t.loadFail));
+        var b = el('button', 'qz-btn', t.retry); b.type = 'button'; b.addEventListener('click', function () { startGame(lv); }); w.appendChild(b); host.appendChild(w); body(host); return;
+      }
+      var th = LV[lv].th, pool = [];
+      Object.keys(UAP).forEach(function (k) { var i = +k; if (UAS[i] && UAS[i][1] >= th) pool.push(i); });
+      S.pool = shuffle(pool); S.idx = 0; S.score = 0; S.over = null; S.saveMsg = ''; S.pending = null;
+      S.screen = 'game'; nextQuestion(); render();
+    });
+  }
+  function nextQuestion() {
+    if (S.idx >= S.pool.length) { endGame(true); return; }
+    S.q = S.pool[S.idx]; S.ans = answerSet(S.q); S.locked = false;
+  }
+  var cur = { list: [], act: -1 };
+  function renderGame(keep) {
+    var t = T(), l = lang();
+    setBar(t.title, t.quit, t.lv[S.lv]);
+    var prevVal = (keep && gameEls) ? gameEls.inp.value : '';
+    var g = el('div', 'qz-game');
+    var st = el('div', 'qz-stat'); var q = el('span', null, t.q(S.idx + 1)); st.appendChild(q); st.appendChild(el('span', 'sp'));
+    st.appendChild(el('span', null, t.streak + ' ')); var sc = el('b', null, String(S.score)); st.appendChild(sc);
+    st.appendChild(el('span', null, t.best2 + ' ' + Math.max(bestLocal(S.lv), S.score)));
+    g.appendChild(st);
+    var map = el('div', 'qz-map'), cv = el('canvas'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', l === 'en' ? 'Outline of an urban area' : '도시권 경계 모양'); map.appendChild(cv); g.appendChild(map);
+    var ctl = el('div', 'qz-ctl'), bp = el('button', 'qz-pill', '+'), bm = el('button', 'qz-pill', '\u2212');
+    bp.type = bm.type = 'button'; bp.setAttribute('aria-label', t.zin); bm.setAttribute('aria-label', t.zout); bp.title = t.zin; bm.title = t.zout; ctl.setAttribute('role', 'group'); ctl.setAttribute('aria-label', t.zoomLbl);
+    function sync() { bp.disabled = S.zl <= 0; bm.disabled = S.zl >= ZF.length - 1; }
+    function zoom(d) { S.zl = Math.max(0, Math.min(ZF.length - 1, S.zl + d)); ls('wci-qz-zl', String(S.zl)); sync(); drawShape(cv, S.q, mapOpts()); }
+    bp.addEventListener('click', function () { zoom(-1); }); bm.addEventListener('click', function () { zoom(1); });
+    ctl.appendChild(bp); ctl.appendChild(bm); sync(); map.appendChild(ctl);
+    var ask = el('div', 'qz-ask'), inp = el('input', 'qz-in'); inp.type = 'text'; inp.id = 'qz-inp'; inp.placeholder = t.ph;
+    inp.setAttribute('autocomplete', 'off'); inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('autocorrect', 'off'); inp.setAttribute('spellcheck', 'false'); inp.setAttribute('enterkeyhint', 'go');
+    inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-autocomplete', 'list'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-controls', 'qz-list'); inp.setAttribute('aria-label', t.ph);
+    ask.appendChild(inp); g.appendChild(ask);
+    var list = el('ul', 'qz-list'); list.id = 'qz-list'; list.setAttribute('role', 'listbox'); g.appendChild(list);
+    gameEls = { g: g, cv: cv, map: map, inp: inp, list: list, sc: sc };
+    body(g);
+    if (ro) ro.disconnect();
+    if ('ResizeObserver' in window) { ro = new ResizeObserver(function () { drawShape(cv, S.q, mapOpts()); }); ro.observe(map); }
+    drawShape(cv, S.q, mapOpts());
+    cur = { list: [], act: -1 };
+    inp.value = prevVal; if (prevVal) update();
+    inp.addEventListener('input', update);
+    inp.addEventListener('keydown', onKey);
+    list.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    list.addEventListener('click', function (e) { var li = e.target.closest && e.target.closest('li[data-i]'); if (li) answer(+li.getAttribute('data-i')); });
+    if (!keep || true) { try { inp.focus({ preventScroll: true }); } catch (e2) { inp.focus(); } }
+  }
+  function update() {
+    var G = gameEls; if (!G || S.locked) return;
+    var t = T(), l = lang(), v = G.inp.value;
+    G.list.textContent = ''; cur.act = -1; G.inp.removeAttribute('aria-activedescendant');
+    if (!strip(v)) { cur.list = []; G.inp.setAttribute('aria-expanded', 'false'); return; }
+    var res = search(v); cur.list = res;
+    if (!res.length) { var li0 = el('li', 'qz-empty', t.noMatch); li0.style.cursor = 'default'; G.list.appendChild(li0); G.inp.setAttribute('aria-expanded', 'false'); return; }
+    var frag = document.createDocumentFragment();
+    res.forEach(function (i, k) {
+      var r = CITYDATA[i], li = el('li'); li.setAttribute('role', 'option'); li.id = 'qz-o' + k; li.setAttribute('data-i', i); li.setAttribute('aria-selected', 'false');
+      li.appendChild(el('span', 'n', cityName(i, l)));
+      var sub = (l === 'ko' ? (r[5] ? r[0] + ' · ' : '') : (r[5] ? r[5] + ' · ' : '')) + countryName(r[1], l);
+      li.appendChild(el('span', 'm', sub)); li.appendChild(el('span', 'p', t.pop(r[4] || 0)));
+      frag.appendChild(li);
+    });
+    G.list.appendChild(frag); G.list.scrollTop = 0; G.inp.setAttribute('aria-expanded', 'true');
+  }
+  function setAct(k) {
+    var G = gameEls, items = G.list.querySelectorAll('li[data-i]'); if (!items.length) return;
+    if (k < 0) k = items.length - 1; if (k >= items.length) k = 0;
+    if (cur.act >= 0 && items[cur.act]) items[cur.act].setAttribute('aria-selected', 'false');
+    cur.act = k; items[k].setAttribute('aria-selected', 'true'); G.inp.setAttribute('aria-activedescendant', items[k].id);
+    var it = items[k], lt = G.list; if (it.offsetTop < lt.scrollTop) lt.scrollTop = it.offsetTop; else if (it.offsetTop + it.offsetHeight > lt.scrollTop + lt.clientHeight) lt.scrollTop = it.offsetTop + it.offsetHeight - lt.clientHeight;
+  }
+  function onKey(e) {
+    if (e.isComposing || e.keyCode === 229 || S.locked) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setAct(cur.act + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setAct(cur.act < 0 ? -1 : cur.act - 1); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!cur.list.length) return;
+      if (cur.act >= 0) answer(cur.list[cur.act]);
+      else if (cur.list.length === 1) answer(cur.list[0]);
+      else setAct(0);
+    }
+  }
+  function answer(ci) {
+    if (S.locked || !gameEls) return;
+    S.locked = true;
+    var t = T(), l = lang(), right = !!S.ans[ci], G = gameEls;
+    G.list.textContent = ''; G.inp.value = cityName(ci, l); G.inp.disabled = true;
+    var fl = el('div', 'qz-flash ' + (right ? 'ok' : 'no'));
+    if (right) {
+      S.score++; G.sc.textContent = String(S.score);
+      fl.textContent = t.ok(uaLabel(S.q, l) + ' · ' + countryName(CITYDATA[UAS[S.q][7]][1], l)); G.map.appendChild(fl); fl.setAttribute('role', 'status');
+      S.idx++;
+      setTimeout(function () { if (S.screen !== 'game') return; nextQuestion(); if (S.screen === 'game') { renderGame(); } }, 900);
+    } else {
+      fl.textContent = t.no(cityName(ci, l)); G.map.appendChild(fl); fl.setAttribute('role', 'status');
+      S.over = { picked: ci, q: S.q };
+      setTimeout(function () { if (S.screen === 'game') endGame(true, true); }, 1100);
+    }
+  }
+  function endGame(finished, wrong) {
+    if (S.screen !== 'game' && !finished) return;
+    var lv = S.lv, score = S.score, prev = bestLocal(lv), nb = score > prev;
+    if (nb) setBestLocal(lv, score);
+    S.over = S.over || { picked: null, q: S.q };
+    S.over.cleared = finished && !wrong && S.idx >= S.pool.length; S.over.newBest = nb; S.over.score = score; S.over.lv = lv; S.over.wrong = !!wrong;
+    S.screen = 'over'; S.saveMsg = '';
+    S.pending = score > 0 && FBON ? { lv: lv, score: score } : null;
+    render();
+    if (S.pending && user) flushPending();
+  }
+  function flushPending() {
+    var p = S.pending; if (!p || !user) return; S.pending = null;
+    var t = T(), m = $('qz-savemsg'); if (m) { m.className = 'qz-msg'; m.textContent = t.saving; }
+    lbSave(p.lv, p.score).then(function (r) {
+      S.saveMsg = r.kept ? t.savedBest(r.kept) : t.saved(r.rank);
+      var m2 = $('qz-savemsg'); if (m2) { m2.className = 'qz-msg'; m2.textContent = S.saveMsg; }
+      var h = $('qz-board'); if (h && S.screen === 'over') fillBoard(h, p.lv, user && user.uid);
+    }).catch(function () { var m3 = $('qz-savemsg'); if (m3) { m3.className = 'qz-msg err'; m3.textContent = t.saveFail; } });
+  }
+
+  /* result */
+  function renderOver() {
+    var t = T(), l = lang(), o = S.over, lv = o.lv;
+    setBar(t.over, t.menu, t.lv[lv]);
+    var host = el('div', 'qz-body'), w = el('div', 'qz-wrap'); host.appendChild(w);
+    w.appendChild(el('h1', 'qz-h1', o.cleared ? t.overAll : t.over));
+    var sc = el('div', 'qz-score'); sc.appendChild(el('b', null, String(o.score))); sc.appendChild(el('span', 'qz-lead', t.scoreUnit)); w.appendChild(sc);
+    if (o.newBest && o.score > 0) w.appendChild(el('p', 'qz-note', t.newBest));
+    if (!o.cleared && o.q != null) {
+      var a = el('div', 'qz-box qz-ans'); var map = el('div', 'qz-map'), cv = el('canvas'); map.appendChild(cv); a.appendChild(map);
+      var tt = el('div', 't'); tt.appendChild(el('span', 'qz-note', t.answerIs));
+      tt.appendChild(el('b', null, uaLabel(o.q, l))); tt.appendChild(el('span', 'qz-note', countryName(CITYDATA[UAS[o.q][7]][1], l) + ' · ' + (l === 'ko' ? '도시권 인구 ' : 'Urban area pop. ') + t.pop(UAS[o.q][1] * 1000)));
+      if (o.picked != null) tt.appendChild(el('span', 'qz-note', t.yours + ': ' + cityName(o.picked, l)));
+      a.appendChild(tt); w.appendChild(a);
+      requestAnimationFrame(function () { drawShape(cv, o.q, { zl: 0 }); });
+      if ('ResizeObserver' in window) { if (ro) ro.disconnect(); ro = new ResizeObserver(function () { drawShape(cv, o.q, { zl: 0 }); }); ro.observe(map); }
+    }
+    var sm = el('p', 'qz-msg'); sm.id = 'qz-savemsg'; sm.setAttribute('role', 'status');
+    if (FBON && o.score > 0) {
+      if (!user) {
+        sm.textContent = t.needLogin; var lb = el('button', 'qz-btn a', t.login); lb.type = 'button'; lb.addEventListener('click', doLogin);
+        var rr = el('div', 'qz-row'); rr.appendChild(lb); w.appendChild(rr);
+      } else if (S.saveMsg) sm.textContent = S.saveMsg;
+    }
+    w.appendChild(sm);
+    var row = el('div', 'qz-row'), again = el('button', 'qz-btn', t.again), mb = el('button', 'qz-btn g', t.toMenu); again.type = mb.type = 'button';
+    again.addEventListener('click', function () { startGame(lv); }); mb.addEventListener('click', function () { S.screen = 'menu'; render(); });
+    row.appendChild(again); row.appendChild(mb); w.appendChild(row);
+    var bx = el('div', 'qz-box'); bx.appendChild(el('h2', null, t.lbTitle + ' · ' + t.lv[lv])); var hold = el('div'); hold.id = 'qz-board'; bx.appendChild(hold); w.appendChild(bx);
+    body(host);
+    if (!(S.pending && user)) fillBoard(hold, lv, user && user.uid);
+    again.focus();
+  }
+
+  window.__openQuiz = openQuiz;
+  window.__quizDbg = { search: function (q) { buildIndex(); return search(q).map(function (i) { return cityName(i, 'ko'); }); }, S: S };
+})();
+</script>
+
+<script id="wci-acct">
+/* Account section inside the settings panel: Google sign-in / sign-out and nickname change ("nickname#12345"). */
+(function () {
+  var F = window.WCIFB; if (!F || !F.on) return;
+  var panel = document.getElementById('setpanel'), btn = document.getElementById('setbtn'); if (!panel || !btn) return;
+  var TX = {
+    ko: { h: '계정', load: '로그인 상태를 확인하는 중…', off: '로그인 기능을 불러오지 못했습니다. 인터넷 연결을 확인해 주십시오.', hint: '로그인하면 퀴즈 기록과 도시 리뷰를 등록할 수 있습니다.', login: '구글로 로그인', logout: '로그아웃',
+      who: function (e) { return '로그인 계정: ' + e; }, nick: '닉네임', save: '변경', adm: '관리자 계정입니다. 이름은 ‘관리자’로만 표시됩니다.',
+      shown: function (n) { return '표시 이름: ' + n; }, ok: '닉네임을 변경했습니다. 이후 작성하는 리뷰와 리더보드 기록부터 새 닉네임이 표시됩니다.', empty: '닉네임을 입력해 주십시오.', reserved: '‘관리자’ 또는 ‘admin’이 들어간 닉네임은 사용할 수 없습니다.',
+      fail: '저장하지 못했습니다. 로그인 상태와 인터넷 연결을 확인해 주십시오.', popup: '로그인 창이 닫혔습니다.', domain: '이 주소가 Firebase에 승인되지 않았습니다.', lfail: '로그인하지 못했습니다.', ph: '닉네임 (12자 이내)' },
+    en: { h: 'Account', load: 'Checking sign-in status…', off: 'Could not load sign-in. Please check your connection.', hint: 'Sign in to save quiz scores and write city reviews.', login: 'Sign in with Google', logout: 'Sign out',
+      who: function (e) { return 'Signed in as ' + e; }, nick: 'Nickname', save: 'Change', adm: 'This is the administrator account. Its name is shown only as “관리자”.',
+      shown: function (n) { return 'Shown as: ' + n; }, ok: 'Nickname changed. It will appear on reviews and leaderboard records you submit from now on.', empty: 'Please enter a nickname.', reserved: 'Nicknames containing “관리자” or “admin” are not allowed.',
+      fail: 'Could not save. Check your sign-in and connection.', popup: 'The sign-in window was closed.', domain: 'This address is not authorised in Firebase.', lfail: 'Could not sign in.', ph: 'Nickname (up to 12 characters)' }
+  };
+  function lang() { return (document.documentElement.lang || '').slice(0, 2) === 'en' ? 'en' : 'ko'; }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  var grp = el('div', 'setgrp'); grp.id = 'acctgrp'; panel.appendChild(grp);
+  var failed = false, note = '', noteErr = false;
+  function render() {
+    var t = TX[lang()], u = F.user(); grp.textContent = '';
+    var l = el('div', 'setl', t.h); grp.appendChild(l);
+    if (failed) { grp.appendChild(el('p', 'acct-note acct-err', t.off)); return; }
+    if (!F.ready()) { grp.appendChild(el('p', 'acct-note', t.load)); return; }
+    if (!u) {
+      grp.appendChild(el('p', 'acct-note', t.hint));
+      var lb = el('button', 'acct-btn acct-p', t.login); lb.type = 'button'; lb.id = 'acct-login';
+      lb.addEventListener('click', function () { note = ''; F.login().catch(function (e) { note = F.loginError(e, { domain: t.domain, popup: t.popup, fail: t.lfail }); noteErr = true; render(); }); });
+      grp.appendChild(lb);
+    } else {
+      grp.appendChild(el('p', 'acct-note', t.who(u.email || '')));
+      if (F.isAdmin()) grp.appendChild(el('p', 'acct-note', t.adm));
+      else {
+        var row = el('div', 'acct-row'), inp = el('input', 'acct-in'); inp.type = 'text'; inp.id = 'acct-nick'; inp.maxLength = 12; inp.value = F.nickBase(); inp.placeholder = t.ph; inp.setAttribute('aria-label', t.nick); inp.autocomplete = 'off';
+        var tg = el('span', 'acct-tag', '#' + F.tag()), sb = el('button', 'acct-btn', t.save); sb.type = 'button'; sb.id = 'acct-save';
+        function go() {
+          sb.disabled = true; note = '';
+          F.setNick(inp.value).then(function () { note = t.ok; noteErr = false; render(); }).catch(function (e) {
+            var c = e && e.code; note = c === 'empty' ? t.empty : c === 'reserved' ? t.reserved : t.fail; noteErr = true; render();
+          });
+        }
+        sb.addEventListener('click', go); inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+        row.appendChild(inp); row.appendChild(tg); row.appendChild(sb); grp.appendChild(row);
+      }
+      grp.appendChild(el('p', 'acct-note', t.shown(F.name())));
+      var ob = el('button', 'acct-btn', t.logout); ob.type = 'button'; ob.id = 'acct-logout'; ob.addEventListener('click', function () { note = ''; F.logout(); }); grp.appendChild(ob);
+    }
+    if (note) { var m = el('p', 'acct-note' + (noteErr ? ' acct-err' : '')); m.setAttribute('role', 'status'); m.textContent = note; grp.appendChild(m); }
+  }
+  btn.addEventListener('click', function () { if (F.ready()) return; F.init().then(function () { /* auth callback renders */ }).catch(function () { failed = true; render(); }); });
+  F.onAuth(function () { render(); });
+  new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  render();
 })();
 </script>
 
