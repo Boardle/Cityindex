@@ -668,7 +668,7 @@ th.v button[data-k] { cursor: pointer; }
 /* Usage statistics, notice banner and error reports on Firebase (Firestore REST).
    Needs fb-config.js (copy fb-config.example.js). Without it everything here stays switched off. */
 (function () {
-  var VER = 'v.1.6';
+  var VER = 'v.1.7.1';
   var cfg = window.WCI_FB || null;
   var ok = !!(cfg && cfg.apiKey && cfg.projectId && !/^YOUR/i.test(cfg.apiKey) && !/^YOUR/i.test(cfg.projectId));
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* ignore */ } return null; }
@@ -1751,8 +1751,8 @@ html.qz-open { overflow: hidden; }
 .rpt-b.rpt-p { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .rpt-b:disabled { opacity: .5; cursor: default; }
 .rpt-ov button:focus-visible, .rpt-ov select:focus-visible, .rpt-ov textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-</style>
 .rptrow button.rpt-ic { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
+</style>
 <style id="rvw-css">
 .rvw { margin: 18px 20px 0; border-top: 1px solid var(--line); padding-top: 12px; }
 .rvw > summary { cursor: pointer; font-weight: 700; font-size: 14px; list-style: none; display: flex; align-items: center; gap: 8px; }
@@ -1989,7 +1989,7 @@ html.qz-open { overflow: hidden; }
   </main>
   <p class="credit" id="frefs"></p>
   <p class="rptfoot" id="rptfoot" hidden><button type="button" data-rptfoot="1"></button></p>
-  <p class="appver" id="appver">v.1.6</p>
+  <p class="appver" id="appver">v.1.7.1</p>
 </div>
 <div class="cmpbar" id="cmpbar" role="status" hidden></div>
 <div class="cmpov" id="cmpov" role="dialog" aria-modal="true" aria-labelledby="cmph" hidden></div>
@@ -4633,7 +4633,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     }).catch(function () { UASTATE = 0; var l = UACBS; UACBS = []; l.forEach(function (f) { f(false); }); });
   }
   function css(name, fb) { var v = getComputedStyle(root).getPropertyValue(name).trim(); return v || fb; }
-  var ZF = [1, 0.6, 0.38];   // three zoom levels: the outline fitted to the frame, then two steps wider
+  var ZF = [0.04, 0.077, 0.146, 0.277, 0.526, 1, 1.9, 3.6, 6.9, 13], ZDEF = 5;   // ten zoom levels (index 0 = widest, 9 = closest); level 6 = the outline fitted to the frame
   var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/', TILES = {}, NT = 0;
   function tileImg(z, x, y, cb) {
     var k = z + '/' + y + '/' + x, t = TILES[k];
@@ -4658,7 +4658,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     var x0 = (lonMin + 180) / 360, x1 = (lonMax + 180) / 360, yT = mercY(latMax), yB = mercY(latMin);
     var spanX = Math.max(1e-7, x1 - x0), spanY = Math.max(1e-7, yB - yT);
     var padT = 22, padS = 22, padB = 44;
-    var s = Math.min((w - 2 * padS) / spanX, (h - padT - padB) / spanY) * ZF[o.zl || 0];   // screen px per world unit (world = 1 at zoom 0)
+    var s = Math.min((w - 2 * padS) / spanX, (h - padT - padB) / spanY) * ZF[o.zl == null ? ZDEF : o.zl];   // screen px per world unit (world = 1 at zoom 0)
     var cxw = (x0 + x1) / 2, cyw = (yT + yB) / 2, cx = w / 2, cy = padT + (h - padT - padB) / 2;
     function X(lon) { return cx + ((lon + 180) / 360 - cxw) * s; }
     function Y(lat) { return cy + (mercY(lat) - cyw) * s; }
@@ -4684,9 +4684,9 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 4.4; c.stroke();
     c.strokeStyle = acc; c.lineWidth = 2.2; c.stroke();
     // scale bar
-    var mPx = 40075016.686 * Math.cos((latMin + latMax) / 2 * Math.PI / 180) / s, kmPx = 1 / (mPx / 1000), target = Math.min(w * 0.3, 150) / kmPx, steps = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000], km = steps[0];
+    var mPx = 40075016.686 * Math.cos((latMin + latMax) / 2 * Math.PI / 180) / s, kmPx = 1 / (mPx / 1000), target = Math.min(w * 0.3, 150) / kmPx, steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000], km = steps[0];
     for (var i = 0; i < steps.length; i++) if (steps[i] <= target) km = steps[i];
-    var bw = km * kmPx, bx = 14, by = h - 16, lab = (km < 1 ? km : km.toLocaleString()) + ' ' + T().scale;
+    var bw = km * kmPx, bx = 14, by = h - 16, lab = km < 1 ? Math.round(km * 1000) + ' m' : km.toLocaleString() + ' ' + T().scale;
     c.font = '600 12px ' + (css('--font-body', 'sans-serif'));
     var pw = Math.max(bw, c.measureText(lab).width) + 16;
     c.globalAlpha = 0.86; c.fillStyle = panel; c.fillRect(bx - 8, by - 28, pw, 36); c.globalAlpha = 1;
@@ -4731,7 +4731,7 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
   /* ---------- UI ---------- */
   var ov = null, bar = null, bodyEl = null, S = { screen: 'menu', lv: null, pool: [], idx: 0, score: 0, q: null, ans: null, locked: false, over: null, lastFocus: null, lbLv: 'easy', pending: null, saveMsg: '' };
   var gameEls = null, ro = null;
-  S.zl = Math.max(0, Math.min(2, parseInt(ls('wci-qz-zl'), 10) || 0));
+  S.zl = (function () { var v = parseInt(ls('wci-qz-zl2'), 10); return isNaN(v) ? ZDEF : Math.max(0, Math.min(ZF.length - 1, v)); })();
   function mapOpts() { return { zl: S.zl }; }
 
   function openQuiz() {
@@ -4888,9 +4888,9 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     var map = el('div', 'qz-map'), cv = el('canvas'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', l === 'en' ? 'Outline of an urban area' : '도시권 경계 모양'); map.appendChild(cv); g.appendChild(map);
     var ctl = el('div', 'qz-ctl'), bp = el('button', 'qz-pill', '+'), bm = el('button', 'qz-pill', '\u2212');
     bp.type = bm.type = 'button'; bp.setAttribute('aria-label', t.zin); bm.setAttribute('aria-label', t.zout); bp.title = t.zin; bm.title = t.zout; ctl.setAttribute('role', 'group'); ctl.setAttribute('aria-label', t.zoomLbl);
-    function sync() { bp.disabled = S.zl <= 0; bm.disabled = S.zl >= ZF.length - 1; }
-    function zoom(d) { S.zl = Math.max(0, Math.min(ZF.length - 1, S.zl + d)); ls('wci-qz-zl', String(S.zl)); sync(); drawShape(cv, S.q, mapOpts()); }
-    bp.addEventListener('click', function () { zoom(-1); }); bm.addEventListener('click', function () { zoom(1); });
+    function sync() { bp.disabled = S.zl >= ZF.length - 1; bm.disabled = S.zl <= 0; }
+    function zoom(d) { S.zl = Math.max(0, Math.min(ZF.length - 1, S.zl + d)); ls('wci-qz-zl2', String(S.zl)); sync(); drawShape(cv, S.q, mapOpts()); }
+    bp.addEventListener('click', function () { zoom(1); }); bm.addEventListener('click', function () { zoom(-1); });
     ctl.appendChild(bp); ctl.appendChild(bm); sync(); map.appendChild(ctl);
     var ask = el('div', 'qz-ask'), inp = el('input', 'qz-in'); inp.type = 'text'; inp.id = 'qz-inp'; inp.placeholder = t.ph;
     inp.setAttribute('autocomplete', 'off'); inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('autocorrect', 'off'); inp.setAttribute('spellcheck', 'false'); inp.setAttribute('enterkeyhint', 'go');
@@ -4998,8 +4998,8 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
       tt.appendChild(el('b', null, uaLabel(o.q, l))); tt.appendChild(el('span', 'qz-note', countryName(CITYDATA[UAS[o.q][7]][1], l) + ' · ' + (l === 'ko' ? '도시권 인구 ' : 'Urban area pop. ') + t.pop(UAS[o.q][1] * 1000)));
       if (o.picked != null) tt.appendChild(el('span', 'qz-note', t.yours + ': ' + cityName(o.picked, l)));
       a.appendChild(tt); w.appendChild(a);
-      requestAnimationFrame(function () { drawShape(cv, o.q, { zl: 0 }); });
-      if ('ResizeObserver' in window) { if (ro) ro.disconnect(); ro = new ResizeObserver(function () { drawShape(cv, o.q, { zl: 0 }); }); ro.observe(map); }
+      requestAnimationFrame(function () { drawShape(cv, o.q, { zl: ZDEF }); });
+      if ('ResizeObserver' in window) { if (ro) ro.disconnect(); ro = new ResizeObserver(function () { drawShape(cv, o.q, { zl: ZDEF }); }); ro.observe(map); }
     }
     var sm = el('p', 'qz-msg'); sm.id = 'qz-savemsg'; sm.setAttribute('role', 'status');
     if (FBON && o.score > 0) {
