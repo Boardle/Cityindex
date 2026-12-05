@@ -668,7 +668,7 @@ th.v button[data-k] { cursor: pointer; }
 /* Usage statistics, notice banner and error reports on Firebase (Firestore REST).
    Needs fb-config.js (copy fb-config.example.js). Without it everything here stays switched off. */
 (function () {
-  var VER = 'v.1.7.1';
+  var VER = 'v.1.8.1';
   var cfg = window.WCI_FB || null;
   var ok = !!(cfg && cfg.apiKey && cfg.projectId && !/^YOUR/i.test(cfg.apiKey) && !/^YOUR/i.test(cfg.projectId));
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* ignore */ } return null; }
@@ -745,20 +745,20 @@ th.v button[data-k] { cursor: pointer; }
   window.addEventListener('unhandledrejection', function (e) { var r = e.reason; errTrack('promise', r && r.message ? r.message : String(r), '', 0); });
 
   /* ---------- notice banner ---------- */
-  var notice = null, bar = null;
+  var notice = null, bar = null, dismissed = false;   // closing the banner only lasts until the page is reloaded
   function fv(f, k) { var x = f && f[k]; if (!x) return null; return x.stringValue != null ? x.stringValue : x.booleanValue != null ? x.booleanValue : x.integerValue != null ? x.integerValue : null; }
   function renderNotice() {
     if (bar) { bar.remove(); bar = null; }
     var n = notice; if (!n || n.on !== true) return;
     var txt = (lang() === 'en' ? (n.en || n.ko) : (n.ko || n.en)) || ''; if (!txt) return;
-    if (ls('wci-notice-x') === String(n.id)) return;
+    if (dismissed) return;
     bar = document.createElement('div'); bar.className = 'wcn wcn-' + (n.level === 'warn' ? 'warn' : 'info'); bar.id = 'wci-notice'; bar.setAttribute('role', 'status');
     var t = document.createElement('span'); t.className = 'wcn-t'; t.textContent = txt; bar.appendChild(t);
     if (n.link && /^https:\/\//i.test(n.link)) {
       var a = document.createElement('a'); a.className = 'wcn-a'; a.href = n.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = lang() === 'en' ? 'Details' : '자세히 보기'; bar.appendChild(a);
     }
     var x = document.createElement('button'); x.type = 'button'; x.className = 'wcn-x'; x.setAttribute('aria-label', lang() === 'en' ? 'Dismiss' : '닫기'); x.textContent = '✕';
-    x.addEventListener('click', function () { ls('wci-notice-x', String(n.id)); renderNotice(); });
+    x.addEventListener('click', function () { dismissed = true; renderNotice(); });
     bar.appendChild(x);
     document.body.insertBefore(bar, document.body.firstChild);
   }
@@ -963,23 +963,25 @@ th.v button[data-k] { cursor: pointer; }
   var F = window.WCIFB;
   if (!F || !F.on) { window.WCIRV = { html: function () { return ''; }, mount: function () {} }; return; }
   var TX = {
-    ko: { h: '리뷰', open: '리뷰 보기', avg: function (a, n, more) { return '평균 ' + a + ' · 리뷰 ' + n + (more ? '개 이상' : '개'); }, none: '아직 리뷰가 없습니다. 첫 번째 리뷰를 남겨 주십시오.',
+    ko: { h: '리뷰', open: '리뷰 보기', avg: function (a, n, more) { return (a ? '평균 ' + a + ' · ' : '') + '리뷰 ' + n + (more ? '개 이상' : '개'); }, none: '아직 리뷰가 없습니다. 첫 번째 리뷰를 남겨 주십시오.',
       login: '구글로 로그인하고 리뷰 쓰기', loginNote: '리뷰를 작성하려면 구글 로그인이 필요합니다.', as: function (n) { return '작성자 표시: ' + n; },
-      rate: '별점', ph: '이 도시에 대한 경험이나 의견을 남겨 주십시오 (선택, 300자 이내)', post: '등록', posting: '등록하는 중…',
-      note: '등록한 리뷰는 수정할 수 없으며 삭제만 가능합니다. 개인정보, 욕설, 광고는 게시하지 말아 주십시오. 작성자 이름은 설정에서 정한 닉네임으로 표시되며, 변경은 설정(톱니바퀴 아이콘)에서 할 수 있습니다.', mine: '이미 이 도시에 리뷰를 등록하셨습니다. 수정은 불가능하며, 삭제 후 다시 작성할 수 있습니다.',
+      rate: '별점', ph: '이 도시에 대한 경험이나 의견을 남겨 주십시오 (선택, 300자 이내)', phMore: '이 도시에 대한 경험이나 의견을 남겨 주십시오 (300자 이내)', post: '등록', posting: '등록하는 중…',
+      note: '등록한 리뷰는 수정할 수 없으며 삭제만 가능합니다. 개인정보, 욕설, 광고는 게시하지 말아 주십시오. 작성자 이름은 설정에서 정한 닉네임으로 표시되며, 변경은 설정(톱니바퀴 아이콘)에서 할 수 있습니다.',
+      noRate: '별점은 첫 리뷰에만 반영되며, 이후 리뷰는 글만 작성합니다.', full: function (max) { return '이 도시에는 리뷰를 최대 ' + max + '개까지 작성할 수 있습니다. 삭제하면 다시 작성할 수 있습니다.'; }, needText: '내용을 입력해 주십시오.',
       del: '삭제', delSure: '정말 삭제', needRate: '별점을 선택해 주십시오.', fail: '처리하지 못했습니다. 로그인 상태와 인터넷 연결을 확인해 주십시오.', loadFail: '리뷰를 불러오지 못했습니다.', loading: '불러오는 중…',
       popup: '로그인 창이 닫혔습니다.', domain: '이 주소가 Firebase에 승인되지 않았습니다.', lfail: '로그인하지 못했습니다.', stars: function (n) { return '별 ' + n + '개'; } },
-    en: { h: 'Reviews', open: 'Show reviews', avg: function (a, n, more) { return 'Average ' + a + ' · ' + n + (more ? '+' : '') + (n === 1 && !more ? ' review' : ' reviews'); }, none: 'No reviews yet. Be the first to write one.',
+    en: { h: 'Reviews', open: 'Show reviews', avg: function (a, n, more) { return (a ? 'Average ' + a + ' · ' : '') + n + (more ? '+' : '') + (n === 1 && !more ? ' review' : ' reviews'); }, none: 'No reviews yet. Be the first to write one.',
       login: 'Sign in with Google to write a review', loginNote: 'Sign in with Google to write a review.', as: function (n) { return 'Shown as: ' + n; },
-      rate: 'Rating', ph: 'Share your experience or thoughts about this city (optional, up to 300 characters)', post: 'Post', posting: 'Posting…',
-      note: 'A posted review cannot be edited, only deleted. Please do not post personal information, abuse or ads. Your reviews show the nickname set in Settings (gear icon), where you can change it.', mine: 'You already reviewed this city. Reviews cannot be edited; delete it to write a new one.',
+      rate: 'Rating', ph: 'Share your experience or thoughts about this city (optional, up to 300 characters)', phMore: 'Share your experience or thoughts about this city (up to 300 characters)', post: 'Post', posting: 'Posting…',
+      note: 'A posted review cannot be edited, only deleted. Please do not post personal information, abuse or ads. Your reviews show the nickname set in Settings (gear icon), where you can change it.',
+      noRate: 'Only your first review carries a star rating; later reviews are text only.', full: function (max) { return 'You can write up to ' + max + ' reviews for this city. Delete one to write another.'; }, needText: 'Please write something.',
       del: 'Delete', delSure: 'Delete for sure', needRate: 'Please choose a star rating.', fail: 'That did not work. Check your sign-in and connection.', loadFail: 'Could not load the reviews.', loading: 'Loading…',
       popup: 'The sign-in window was closed.', domain: 'This address is not authorised in Firebase.', lfail: 'Could not sign in.', stars: function (n) { return n + (n === 1 ? ' star' : ' stars'); } }
   };
   function lang() { return (document.documentElement.lang || '').slice(0, 2) === 'en' ? 'en' : 'ko'; }
   function T() { return TX[lang()]; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-  var wantOpen = false, CACHE = {}, CUR = null, LIM = 50;
+  var wantOpen = false, CACHE = {}, CUR = null, LIM = 100, MAXR = 10;   // up to 10 reviews per account per city; only the first (rated) one counts toward the average
   function ck(key) { return String(key).replace(/\//g, '~').slice(0, 140); }
   function stars(n) { var s = ''; for (var i = 1; i <= 5; i++) s += i <= n ? '★' : '☆'; return s; }
 
@@ -1001,7 +1003,7 @@ th.v button[data-k] { cursor: pointer; }
       var col = FB.S.collection(FB.db, 'cityrev', ck(cur.ctx.key), 'items');
       return FB.S.getDocs(FB.S.query(col, FB.S.orderBy('ts', 'desc'), FB.S.limit(LIM)));
     }).then(function (snap) {
-      var rows = snap.docs.map(function (d) { var x = d.data(); var dt = x.ts && x.ts.toDate ? x.ts.toDate() : null; return { uid: d.id, name: String(x.name || '').slice(0, 16), rating: x.rating | 0, text: String(x.text || '').slice(0, 300), at: dt ? dt.getTime() : 0 }; });
+      var rows = snap.docs.map(function (d) { var x = d.data(); var dt = x.ts && x.ts.toDate ? x.ts.toDate() : null; return { id: d.id, uid: String(x.uid || d.id), name: String(x.name || '').slice(0, 16), rating: x.rating | 0, text: String(x.text || '').slice(0, 300), at: dt ? dt.getTime() : 0 }; });
       CACHE[ck(cur.ctx.key)] = { rows: rows, at: Date.now() };
       if (CUR === cur || cur.d.isConnected) draw(cur, CACHE[ck(cur.ctx.key)]);
     }).catch(function () { if (!cur.box.isConnected) return; cur.box.textContent = ''; cur.box.appendChild(el('p', 'rvw-note rvw-err', T().loadFail)); });
@@ -1009,50 +1011,53 @@ th.v button[data-k] { cursor: pointer; }
   function fmt(ms) { if (!ms) return ''; var d = new Date(ms); return d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0'); }
   function draw(cur, data) {
     var t = T(), box = cur.box, u = F.user(), rows = data.rows; box.textContent = '';
-    var sum = 0; rows.forEach(function (r) { sum += r.rating; });
+    var sum = 0, nr = 0; rows.forEach(function (r) { if (r.rating > 0) { sum += r.rating; nr++; } });
     var head = el('div', 'rvw-head');
-    if (rows.length) { head.appendChild(el('span', 'rvw-st', stars(Math.round(sum / rows.length)))); head.appendChild(el('span', 'rvw-avg', t.avg((sum / rows.length).toFixed(1), rows.length, rows.length >= LIM))); }
+    if (rows.length) { if (nr) head.appendChild(el('span', 'rvw-st', stars(Math.round(sum / nr)))); head.appendChild(el('span', 'rvw-avg', t.avg(nr ? (sum / nr).toFixed(1) : '', rows.length, rows.length >= LIM))); }
     else head.appendChild(el('span', 'rvw-avg', t.none));
     box.appendChild(head);
-    var mine = u && rows.some(function (r) { return r.uid === u.uid; });
+    var myRows = u ? rows.filter(function (r) { return r.uid === u.uid; }) : [], hasRated = myRows.some(function (r) { return r.rating > 0; }), full = myRows.length >= MAXR;
+    var slot = -1;   // doc id suffix: 0 = the rated review, 1-9 = text-only follow-ups
+    if (u && !full) { var used = {}; myRows.forEach(function (r) { used[r.id] = 1; }); if (!hasRated) slot = 0; else for (var k = 1; k < MAXR; k++) if (!used[u.uid + '_' + k]) { slot = k; break; } }
     var msg = el('p', 'rvw-note'); msg.setAttribute('role', 'status');
     if (!u) {
       var lr = el('div', 'rvw-row'); lr.appendChild(el('span', 'rvw-note', t.loginNote));
       var lb = el('button', 'rvw-btn', t.login); lb.type = 'button';
       lb.addEventListener('click', function () { F.login().catch(function (e) { msg.className = 'rvw-note rvw-err'; msg.textContent = F.loginError(e, { domain: t.domain, popup: t.popup, fail: t.lfail }); }); });
       lr.appendChild(lb); box.appendChild(lr);
-    } else if (mine) {
-      box.appendChild(el('p', 'rvw-note', t.mine));
+    } else if (full || slot < 0) {
+      box.appendChild(el('p', 'rvw-note', t.full(MAXR)));
     } else {
       var form = el('form', 'rvw-form'); form.noValidate = true;
       var rate = 0, rbar = el('div', 'rvw-rate'); rbar.setAttribute('role', 'radiogroup'); rbar.setAttribute('aria-label', t.rate);
-      var rb = [];
-      for (var i = 1; i <= 5; i++) (function (n) {
+      var rb = [], needRate = !hasRated;
+      if (needRate) for (var i = 1; i <= 5; i++) (function (n) {
         var b = el('button', 'rvw-star', '☆'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false'); b.setAttribute('aria-label', t.stars(n));
         b.addEventListener('click', function () { rate = n; rb.forEach(function (x, k) { x.textContent = k < n ? '★' : '☆'; x.setAttribute('aria-checked', k === n - 1 ? 'true' : 'false'); }); });
         rb.push(b); rbar.appendChild(b);
       })(i);
-      form.appendChild(rbar);
-      var ta = el('textarea', 'rvw-ta'); ta.maxLength = 300; ta.rows = 3; ta.placeholder = t.ph; ta.setAttribute('aria-label', t.h); form.appendChild(ta);
+      if (needRate) form.appendChild(rbar); else form.appendChild(el('p', 'rvw-note', t.noRate));
+      var ta = el('textarea', 'rvw-ta'); ta.maxLength = 300; ta.rows = 3; ta.placeholder = needRate ? t.ph : t.phMore; ta.setAttribute('aria-label', t.h); form.appendChild(ta);
       var r2 = el('div', 'rvw-row'), pb = el('button', 'rvw-btn rvw-p', t.post); pb.type = 'submit'; r2.appendChild(el('span', 'rvw-note rvw-as', t.as(F.name()))); r2.appendChild(pb); form.appendChild(r2);
       form.appendChild(el('p', 'rvw-note', t.note)); form.appendChild(msg);
       form.addEventListener('submit', function (e) {
         e.preventDefault();
-        if (!rate) { msg.className = 'rvw-note rvw-err'; msg.textContent = t.needRate; return; }
+        if (needRate && !rate) { msg.className = 'rvw-note rvw-err'; msg.textContent = t.needRate; return; }
         var name = (F.name() || 'player').slice(0, 20), text = ta.value.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 300);
+        if (!needRate && !text) { msg.className = 'rvw-note rvw-err'; msg.textContent = t.needText; return; }
         pb.disabled = true; msg.className = 'rvw-note'; msg.textContent = t.posting;
-        var FB = F.fb(), ref = FB.S.doc(FB.db, 'cityrev', ck(cur.ctx.key), 'items', u.uid);
-        FB.S.setDoc(ref, { uid: u.uid, name: name, rating: rate, text: text, ts: FB.S.serverTimestamp() }).then(function () { delete CACHE[ck(cur.ctx.key)]; load(cur, true); })
+        var FB = F.fb(), ref = FB.S.doc(FB.db, 'cityrev', ck(cur.ctx.key), 'items', u.uid + '_' + slot);
+        FB.S.setDoc(ref, { uid: u.uid, name: name, rating: needRate ? rate : 0, text: text, ts: FB.S.serverTimestamp() }).then(function () { delete CACHE[ck(cur.ctx.key)]; load(cur, true); })
           .catch(function () { pb.disabled = false; msg.className = 'rvw-note rvw-err'; msg.textContent = t.fail; });
       });
       box.appendChild(form);
     }
-    if (!(u && !mine)) box.appendChild(msg);
+    if (!(u && !full && slot >= 0)) box.appendChild(msg);
     if (rows.length) {
       var ul = el('ul', 'rvw-list');
       rows.forEach(function (r) {
         var li = el('li', 'rvw-item'), top = el('div', 'rvw-top');
-        var s = el('span', 'rvw-st', stars(r.rating)); s.setAttribute('role', 'img'); s.setAttribute('aria-label', t.stars(r.rating)); top.appendChild(s);
+        if (r.rating > 0) { var s = el('span', 'rvw-st', stars(r.rating)); s.setAttribute('role', 'img'); s.setAttribute('aria-label', t.stars(r.rating)); top.appendChild(s); }
         top.appendChild(el('b', 'rvw-name', r.name || '—')); top.appendChild(el('span', 'rvw-date', fmt(r.at)));
         if (u && (r.uid === u.uid || F.isAdmin())) {
           var db = el('button', 'rvw-del', t.del); db.type = 'button';
@@ -1060,7 +1065,7 @@ th.v button[data-k] { cursor: pointer; }
             if (!db.getAttribute('data-arm')) { db.setAttribute('data-arm', '1'); db.textContent = t.delSure; setTimeout(function () { if (db.isConnected) { db.removeAttribute('data-arm'); db.textContent = t.del; } }, 4000); return; }
             db.disabled = true;
             var FB = F.fb();
-            FB.S.deleteDoc(FB.S.doc(FB.db, 'cityrev', ck(cur.ctx.key), 'items', r.uid)).then(function () { delete CACHE[ck(cur.ctx.key)]; load(cur, true); })
+            FB.S.deleteDoc(FB.S.doc(FB.db, 'cityrev', ck(cur.ctx.key), 'items', r.id)).then(function () { delete CACHE[ck(cur.ctx.key)]; load(cur, true); })
               .catch(function () { db.disabled = false; msg.className = 'rvw-note rvw-err'; msg.textContent = t.fail; });
           });
           top.appendChild(db);
@@ -1427,7 +1432,7 @@ th.v button[data-k] { cursor: pointer; }
   function noticeView() {
     return FB.getNotice().then(function (n) {
       notice = n || { on: false, level: 'info', ko: '', en: '', link: '' };
-      put('<h2>공지 배너</h2><p class="adm-hint">사이트 맨 위에 한 줄로 표시됩니다. 방문자가 ✕로 닫으면 다음 공지가 올라올 때까지 다시 보이지 않습니다. 반영까지 새로고침 한 번이면 됩니다.</p>' +
+      put('<h2>공지 배너</h2><p class="adm-hint">사이트 맨 위에 한 줄로 표시됩니다. 방문자가 ✕로 닫아도 페이지를 새로고침하면 다시 표시됩니다. 반영까지 새로고침 한 번이면 됩니다.</p>' +
         '<div class="adm-form"><label>상태 <b>' + (notice.on ? '표시 중' : '꺼짐') + '</b></label>' +
         '<label>종류 <select id="nt-lv"><option value="info"' + (notice.level !== 'warn' ? ' selected' : '') + '>안내</option><option value="warn"' + (notice.level === 'warn' ? ' selected' : '') + '>중요(강조색)</option></select></label>' +
         '<label>한국어 <textarea id="nt-ko" rows="2" maxlength="200">' + esc(notice.ko) + '</textarea></label>' +
@@ -1989,7 +1994,7 @@ html.qz-open { overflow: hidden; }
   </main>
   <p class="credit" id="frefs"></p>
   <p class="rptfoot" id="rptfoot" hidden><button type="button" data-rptfoot="1"></button></p>
-  <p class="appver" id="appver">v.1.7.1</p>
+  <p class="appver" id="appver">v.1.8.1</p>
 </div>
 <div class="cmpbar" id="cmpbar" role="status" hidden></div>
 <div class="cmpov" id="cmpov" role="dialog" aria-modal="true" aria-labelledby="cmph" hidden></div>
@@ -4787,29 +4792,15 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     var h = el('h1', 'qz-h1'); t.h1.split('\n').forEach(function (line, i) { if (i) h.appendChild(document.createElement('br')); h.appendChild(document.createTextNode(line)); }); wrap.appendChild(h);
     wrap.appendChild(el('p', 'qz-lead', t.lead));
     var grid = el('div', 'qz-lv');
-    var counts = { easy: 0, mid: 0, hard: 0 };
-    UAS.forEach(function (u, ix) { if (UAP && !UAP[ix]) return; if (u[1] >= 3) counts.easy++; if (u[1] >= 1) counts.mid++; counts.hard++; });
     LVS.forEach(function (k) {
       var b = el('button', 'qz-card'); b.type = 'button'; b.setAttribute('data-lv', k);
-      b.appendChild(el('b', null, t.lv[k])); b.appendChild(el('span', 'd', t.lvd[k])); b.appendChild(el('span', 'd', t.cnt(counts[k])));
+      b.appendChild(el('b', null, t.lv[k])); b.appendChild(el('span', 'd', t.lvd[k]));
       var bl = bestLocal(k); b.appendChild(el('span', 'best', t.best + ': ' + (bl ? t.pts(bl) : t.none)));
       b.appendChild(el('span', 'go', t.start));
       b.addEventListener('click', function () { startGame(k); });
       grid.appendChild(b);
     });
     wrap.appendChild(grid);
-
-    var acct = el('div', 'qz-box'); acct.appendChild(el('h2', null, t.acct));
-    if (!FBON) { acct.appendChild(el('p', 'qz-note', t.acctOff)); }
-    else if (!user) {
-      acct.appendChild(el('p', 'qz-note', t.acctIn));
-      var r1 = el('div', 'qz-row'), lb = el('button', 'qz-btn a', t.login); lb.type = 'button'; lb.id = 'qz-login'; lb.addEventListener('click', doLogin); r1.appendChild(lb); acct.appendChild(r1);
-    } else {
-      acct.appendChild(el('p', 'qz-note', t.as(nickOf())));
-      acct.appendChild(el('p', 'qz-note', t.nickHelp));
-    }
-    var msg = el('p', 'qz-msg'); msg.id = 'qz-acctmsg'; acct.appendChild(msg);
-    wrap.appendChild(acct);
 
     var lbBox = el('div', 'qz-box'); lbBox.appendChild(el('h2', null, t.lbTitle));
     var tabs = el('div', 'qz-tabs');
@@ -4820,9 +4811,9 @@ const TOPO = {"type":"Topology","objects":{"countries":{"type":"GeometryCollecti
     body(host);
   }
   function doLogin() {
-    var t = T(), m = $('qz-acctmsg'); if (m) { m.textContent = ''; m.className = 'qz-msg'; }
+    var t = T(), m = $('qz-savemsg'); if (m) { m.textContent = ''; m.className = 'qz-msg'; }
     WCIFB.login().catch(function (e) {
-      var code = e && e.code || '', mm = $('qz-acctmsg'); if (!mm) return;
+      var code = e && e.code || '', mm = $('qz-savemsg'); if (!mm) return;
       mm.className = 'qz-msg err';
       mm.textContent = code === 'auth/unauthorized-domain' ? t.domain : (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') ? t.popup : (t.lbFail + ' (' + (code || e && e.message || 'error') + ')');
     });
